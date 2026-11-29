@@ -1,0 +1,16 @@
+{
+  "catalyst": "enchantfusion:fusion_medium",
+  "cost_per_level": 10,
+  "input_enchants": [
+    "minecraft:sharpness",
+    "minecraft:smite",
+    "minecraft:bane_of_arthropods",
+    "minecraft:power",
+    "minecraft:impaling"
+  ],
+  "level_mode": "max_input",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:empower": 5
+  }
+}

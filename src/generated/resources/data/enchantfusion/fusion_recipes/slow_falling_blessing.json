@@ -1,0 +1,13 @@
+{
+  "catalyst": "minecraft:potion",
+  "catalyst_variant": "minecraft:slow_falling",
+  "cost_per_level": 10,
+  "input_enchants": [
+    "minecraft:binding_curse"
+  ],
+  "level_mode": "max_input",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:slow_falling_blessing": 3
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "catalyst": "enchantfusion:fusion_medium",
+  "cost_per_level": 20,
+  "input_enchants": [
+    "enchantfusion:flame_shot",
+    "enchantfusion:frost_shot",
+    "enchantfusion:venom_shot",
+    "enchantfusion:weaken_shot",
+    "enchantfusion:hindering_shot"
+  ],
+  "level_mode": "max_input",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:weakening_arrow": 3
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "catalyst": "enchantfusion:fusion_medium",
+  "cost_per_level": 15,
+  "input_enchants": [
+    "minecraft:fire_aspect",
+    "minecraft:sweeping",
+    "enchantfusion:frost_aspect",
+    "enchantfusion:poison_aspect",
+    "enchantfusion:weakness_aspect",
+    "enchantfusion:slowness_aspect"
+  ],
+  "level_mode": "max_input",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:sweeping_aura": 2
+  }
+}

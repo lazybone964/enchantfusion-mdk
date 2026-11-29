@@ -1,0 +1,13 @@
+{
+  "catalyst": "minecraft:potion",
+  "catalyst_variant": "minecraft:poison",
+  "cost_per_level": 8,
+  "input_enchants": [
+    "minecraft:flame"
+  ],
+  "level_mode": "max_input",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:poison_arrow": 2
+  }
+}

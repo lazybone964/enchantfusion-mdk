@@ -1,0 +1,13 @@
+{
+  "catalyst": "minecraft:potion",
+  "catalyst_variant": "minecraft:swiftness",
+  "cost_per_level": 10,
+  "input_enchants": [
+    "minecraft:binding_curse"
+  ],
+  "level_mode": "max_input",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:swiftness_blessing": 3
+  }
+}

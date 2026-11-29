@@ -1,0 +1,16 @@
+{
+  "catalyst": "enchantfusion:fusion_medium",
+  "cost_per_level": 20,
+  "input_enchants": [
+    "enchantfusion:fire_edge",
+    "enchantfusion:frost_edge",
+    "enchantfusion:poison_edge",
+    "enchantfusion:weakness_edge",
+    "enchantfusion:slowness_edge"
+  ],
+  "level_mode": "max_input",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:weakening_edge": 3
+  }
+}

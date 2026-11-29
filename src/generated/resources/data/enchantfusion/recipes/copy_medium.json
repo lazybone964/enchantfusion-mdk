@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "minecraft:emerald"
+    },
+    "L": {
+      "item": "minecraft:lapis_lazuli"
+    }
+  },
+  "pattern": [
+    " L ",
+    "LEL",
+    " L "
+  ],
+  "result": {
+    "item": "enchantfusion:copy_medium"
+  },
+  "show_notification": true
+}
