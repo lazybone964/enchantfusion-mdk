@@ -1,0 +1,12 @@
+{
+  "catalyst": "minecraft:pumpkin",
+  "cost": 20,
+  "input_enchants": [
+    "enchantfusion:harvest"
+  ],
+  "level_mode": "fixed",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:chain_harvest": 3
+  }
+}

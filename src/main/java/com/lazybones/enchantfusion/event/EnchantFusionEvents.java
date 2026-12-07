@@ -6,8 +6,16 @@ import com.lazybones.enchantfusion.recipe.FusionRecipeManager;
 import com.lazybones.enchantfusion.enchantment.BlessedBodyEnchantment;
 import com.lazybones.enchantfusion.enchantment.PotionBlessingEnchantment;
 import com.lazybones.enchantfusion.util.EnchantHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
@@ -19,37 +27,71 @@ import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobType;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.ThrownTrident;
 import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.ShearsItem;
+import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.block.CactusBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.SugarCaneBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.common.Tags;
 import net.minecraftforge.event.AnvilUpdateEvent;
+import net.minecraftforge.event.GrindstoneEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.ItemFishedEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class EnchantFusionEvents {
     private static final int COPY_COST = 30;
@@ -260,6 +302,43 @@ public class EnchantFusionEvents {
             }
         }
 
+        // ========== 便利分支：单味书 + 材料 → 便利附魔书 ==========
+        // 迅捷潜行书 + 任意羊毛 → 匍行；效率书 + 任意斧 → 连伐（斧被消耗）。
+        // 右槽材料只当介质用掉 1 个，产物永远是一本新附魔书。
+        if (leftIsBook && !rightIsBook) {
+            if (right.is(ItemTags.WOOL)
+                    && convertSingleBook(left, event, Enchantments.SWIFT_SNEAK, EnchantFusion.PRONE.get())) {
+                return;
+            }
+            if (right.getItem() instanceof AxeItem
+                    && convertSingleBook(left, event, Enchantments.BLOCK_EFFICIENCY, EnchantFusion.TIMBER.get())) {
+                return;
+            }
+            if (right.getItem() instanceof AxeItem
+                    && convertSingleBook(left, event, Enchantments.MOB_LOOTING, EnchantFusion.BEHEADING.get())) {
+                return;
+            }
+            if (right.getItem() instanceof PickaxeItem
+                    && convertSingleBook(left, event, Enchantments.BLOCK_EFFICIENCY, EnchantFusion.VEIN_MINING.get())) {
+                return;
+            }
+            // 钓鱼竿：时运书 + 钓鱼竿 → 满舱（钓鱼竿被消耗）。
+            if (right.getItem() instanceof FishingRodItem
+                    && convertSingleBook(left, event, Enchantments.BLOCK_FORTUNE, EnchantFusion.BOUNTIFUL_CATCH.get())) {
+                return;
+            }
+            // 剪刀两本：效率书 + 剪刀 → 巧剪，时运书 + 剪刀 → 丰毛（剪刀被消耗）。
+            // 两本右槽都是剪刀、左槽分别是效率和时运，靠原料附魔区分，不会互相抢。
+            if (right.is(Items.SHEARS)
+                    && convertSingleBook(left, event, Enchantments.BLOCK_EFFICIENCY, EnchantFusion.QUICK_SHEAR.get())) {
+                return;
+            }
+            if (right.is(Items.SHEARS)
+                    && convertSingleBook(left, event, Enchantments.BLOCK_FORTUNE, EnchantFusion.WOOL_BOUNTY.get())) {
+                return;
+            }
+        }
+
         // ========== 装备 + 自带互斥附魔的书：整单屏蔽 ==========
         // 原版贴附魔书时只检查“书的附魔 vs 装备已有附魔”，不检查“书里各附魔之间”是否互斥。
         // 书一旦可以合法携带冲突附魔，这种书直接贴到剑上就会同时得到锋利+亡灵+节肢，
@@ -285,6 +364,27 @@ public class EnchantFusionEvents {
         event.setOutput(resultBook);
         event.setCost(resolveCost(recipe, outputEnchants));
         event.setMaterialCost(1);
+    }
+
+    /**
+     * "单味附魔书 + 材料 → 另一种附魔书"的通用转化。
+     * 只接受书里恰好只有 source 这一味（避免杂书被莫名折成一种附魔），
+     * 等级沿用书上的等级并按产物自身上限封顶，花费按每级 10 级经验。
+     *
+     * @return 是否命中了这条转化
+     */
+    private static boolean convertSingleBook(ItemStack left, AnvilUpdateEvent event,
+                                             Enchantment source, Enchantment target) {
+        Map<Enchantment, Integer> bookMap = EnchantHelper.getEnchantMapOnlyBook(left);
+        if (bookMap.size() != 1 || !bookMap.containsKey(source)) {
+            return false;
+        }
+        int level = Math.min(bookMap.get(source), target.getMaxLevel());
+        event.setOutput(EnchantHelper.createFusionBook(Map.of(target, level)));
+        event.setCost(EDGE_CONVERT_COST_PER_LEVEL * level);
+        // 消耗右槽的材料 1 个
+        event.setMaterialCost(1);
+        return true;
     }
 
     /**
@@ -1320,6 +1420,857 @@ public class EnchantFusionEvents {
         }
         player.addEffect(new MobEffectInstance(effect, PotionBlessingEnchantment.INFINITE_DURATION,
                 amplifier, false, false, true));
+    }
+
+    // ===================== 砂轮拆书 =====================
+    // 上格放一本多附魔书、下格留空，产物格立刻给出书里最下面那一味的单本附魔书；
+    // 拿走之后剩下几味原样留在上格，再拿就继续往下拆，直到书被拆空。
+    // 顺序直接沿用书里 StoredEnchantments 的存储顺序——原版 tooltip 就是按这个顺序从上往下画的，
+    // 所以"最后一味"正好是玩家看到的最底下一行。
+
+    /**
+     * 是否该由拆书接管：上格一本附魔书、下格留空、而且书里确实有附魔。
+     * 满足条件就完全接管，因此单味附魔的书也不会再被原版磨成一本书。
+     */
+    private static boolean isSplitCandidate(ItemStack top, ItemStack bottom) {
+        return bottom.isEmpty()
+                && !top.isEmpty()
+                && top.getCount() == 1
+                && top.getItem() instanceof EnchantedBookItem
+                && !EnchantedBookItem.getEnchantments(top).isEmpty();
+    }
+
+    @SubscribeEvent
+    public static void onGrindstonePlace(GrindstoneEvent.OnPlaceItem event) {
+        ItemStack top = event.getTopItem();
+        if (!isSplitCandidate(top, event.getBottomItem())) {
+            return;
+        }
+        // StoredEnchantments 的排列顺序就是 tooltip 从上往下的顺序，所以最下面那一味是最后一个
+        ListTag stored = EnchantedBookItem.getEnchantments(top);
+        CompoundTag picked = stored.getCompound(stored.size() - 1).copy();
+
+        ItemStack output = new ItemStack(Items.ENCHANTED_BOOK);
+        ListTag single = new ListTag();
+        single.add(picked);
+        output.getOrCreateTag().put(EnchantedBookItem.TAG_STORED_ENCHANTMENTS, single);
+
+        event.setOutput(output);
+        // 原版会按上格整本书的附魔结算经验，拆一次就给一大笔，这里直接抹平
+        event.setXp(0);
+    }
+
+    @SubscribeEvent
+    public static void onGrindstoneTake(GrindstoneEvent.OnTakeItem event) {
+        ItemStack top = event.getTopItem();
+        if (!isSplitCandidate(top, event.getBottomItem())) {
+            // 不接管就保持 Forge 的默认行为：两个输入格清空、经验走原版算法
+            return;
+        }
+        // 直接按 ListTag 下标砍掉最后一味，不经过 Map，避免键值对不上导致"拆了却没减少"
+        ListTag stored = EnchantedBookItem.getEnchantments(top);
+        ListTag rest = new ListTag();
+        for (int i = 0; i < stored.size() - 1; i++) {
+            rest.add(stored.getCompound(i).copy());
+        }
+        if (rest.isEmpty()) {
+            // 最后一味被拆走，书本身也就没了
+            event.setNewTopItem(ItemStack.EMPTY);
+        } else {
+            ItemStack remain = top.copy();
+            remain.getOrCreateTag().put(EnchantedBookItem.TAG_STORED_ENCHANTMENTS, rest);
+            event.setNewTopItem(remain);
+        }
+        event.setNewBottomItem(ItemStack.EMPTY);
+        event.setXp(0);
+    }
+
+    // ===================== 便利分支 =====================
+    // 匍行：潜行速度 55% / 75% / 100%（原版潜行只有行走速度的 30%）。
+    // 原版的潜行减速是乘在最终速度上的，所以在潜行期间挂一个 MULTIPLY_TOTAL 修饰器把比例补回来，
+    // 起身立刻摘掉——常驻的话连走路速度都会被一起放大 2~3 倍。
+    // 这三个系数是"补到目标比例的倍率减 1"：0.55/0.3-1、0.75/0.3-1、1.0/0.3-1
+    private static final UUID PRONE_MODIFIER_ID = UUID.fromString("3f1c6a52-7f4b-4a0e-9c2d-5b8e0d4a6c71");
+    private static final double[] PRONE_SPEED_BONUS = {0.0D, 0.8333D, 1.5D, 2.3333D};
+
+    /**
+     * 连伐：每一级允许带走的原木总数（含被砍的那一块）。
+     */
+    private static final int[] TIMBER_LIMIT = {0, 32, 64, 128};
+    // 树叶校验半径：范围内一块树叶都找不到就不连锁，挡住自建木屋
+    private static final int TIMBER_LEAVES_RADIUS = 6;
+
+    /**
+     * 饱食：触发阈值（饥饿值）与回复间隔（tick）。
+     */
+    private static final int[] SATIETY_THRESHOLD = {0, 6, 10, 14};
+    private static final int[] SATIETY_INTERVAL = {0, 60, 40, 20};
+
+    /**
+     * 甘蔗 / 仙人掌：老化值上限 15，最高长 3 截，每级催熟推 5 点老化值。
+     */
+    private static final int SEGMENT_MAX_AGE = 15;
+    private static final int SEGMENT_AGE_PER_LEVEL = 5;
+    private static final int SEGMENT_MAX_HEIGHT = 3;
+
+    /**
+     * 连锁收割：每一级的横向半径（1 → 3×3，2 → 5×5，3 → 7×7）。
+     */
+    private static final int[] CHAIN_HARVEST_RADIUS = {0, 1, 2, 3};
+
+    /**
+     * 连锁挖矿：每一级允许带走的矿石总数（含被挖的那一块）。
+     */
+    private static final int[] VEIN_MINING_LIMIT = {0, 32, 64, 128};
+
+    /**
+     * 斩首：每一级的掉头概率。
+     */
+    private static final float[] BEHEADING_CHANCE = {0.0F, 0.15F, 0.30F, 0.45F};
+
+    /**
+     * 净水：每一级把垃圾换成鱼的概率。
+     */
+    private static final float[] CLEAR_WATER_CHANCE = {0.0F, 0.34F, 0.67F, 1.0F};
+
+    /**
+     * 原版 fishing_junk 战利品表里的那几种东西，用来判定"这一杆抽到的是垃圾"。
+     */
+    private static final Set<Item> FISHING_JUNK = Set.of(
+            Items.LEATHER_BOOTS, Items.LEATHER, Items.ROTTEN_FLESH, Items.STICK, Items.STRING,
+            Items.BOWL, Items.FISHING_ROD, Items.TRIPWIRE_HOOK, Items.BONE, Items.INK_SAC,
+            Items.BAMBOO, Items.LILY_PAD, Items.POTION);
+
+    @SubscribeEvent
+    public static void onProneTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
+            return;
+        }
+        Player player = event.player;
+        AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null) {
+            return;
+        }
+        // 用 isShiftKeyDown 而不是 isCrouching：后者在钻 1 格高的洞时也会为真，
+        // 那样蹲隧道就白嫖加速了。这里只认玩家真的按住了潜行键。
+        int level = player.isShiftKeyDown() ? armorLevel(player, EnchantFusion.PRONE.get()) : 0;
+        double bonus = level > 0 ? PRONE_SPEED_BONUS[level] : 0.0D;
+
+        AttributeModifier current = speed.getModifier(PRONE_MODIFIER_ID);
+        if (bonus <= 0.0D) {
+            if (current != null) {
+                speed.removeModifier(PRONE_MODIFIER_ID);
+            }
+            return;
+        }
+        if (current != null && Math.abs(current.getAmount() - bonus) < 1.0E-4D) {
+            return;
+        }
+        if (current != null) {
+            speed.removeModifier(PRONE_MODIFIER_ID);
+        }
+        speed.addTransientModifier(new AttributeModifier(PRONE_MODIFIER_ID, "enchantfusion.prone",
+                bonus, AttributeModifier.Operation.MULTIPLY_TOTAL));
+    }
+
+    /**
+     * 连伐：砍断一根原木后，把相连的同种原木一起带走。
+     * 用 removeBlock + 手动结算掉落，而不是再调一次破坏流程——后者会把 BreakEvent 自己再触发一遍，
+     * 变成无限递归。
+     */
+    @SubscribeEvent
+    public static void onTimberBreak(BlockEvent.BreakEvent event) {
+        if (event.isCanceled()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        ItemStack tool = player.getMainHandItem();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.TIMBER.get(), tool);
+        if (level <= 0 || !(tool.getItem() instanceof AxeItem)) {
+            return;
+        }
+        BlockPos origin = event.getPos();
+        BlockState originState = event.getState();
+        if (!originState.is(BlockTags.LOGS) || !hasLeavesAround(serverLevel, origin)) {
+            return;
+        }
+
+        int limit = TIMBER_LIMIT[level];
+        Set<BlockPos> visited = new HashSet<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        visited.add(origin);
+        queue.add(origin);
+        int broken = 0;
+
+        while (!queue.isEmpty() && broken < limit - 1 && !tool.isEmpty()) {
+            BlockPos pos = queue.poll();
+            for (Direction direction : Direction.values()) {
+                BlockPos next = pos.relative(direction);
+                if (!visited.add(next)) {
+                    continue;
+                }
+                if (serverLevel.getBlockState(next).is(originState.getBlock())) {
+                    queue.add(next);
+                }
+            }
+            if (pos.equals(origin)) {
+                // 这一块交给原流程去毁，这里只负责把它的相邻块收进队列
+                continue;
+            }
+            BlockState state = serverLevel.getBlockState(pos);
+            if (!state.is(originState.getBlock())) {
+                continue;
+            }
+            List<ItemStack> drops = Block.getDrops(state, serverLevel, pos,
+                    serverLevel.getBlockEntity(pos), player, tool);
+            serverLevel.removeBlock(pos, false);
+            for (ItemStack drop : drops) {
+                Block.popResource(serverLevel, pos, drop);
+            }
+            // 每多带走一块就多扣 1 点耐久，不然一把斧能伐完整片森林
+            tool.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+            broken++;
+        }
+    }
+
+    /**
+     * 连伐的树叶校验：半径内至少要有一块树叶，才算"这是一棵树"而不是玩家搭的木头房子。
+     */
+    private static boolean hasLeavesAround(ServerLevel level, BlockPos origin) {
+        int r = TIMBER_LEAVES_RADIUS;
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-r, -r, -r), origin.offset(r, r, r))) {
+            if (level.getBlockState(pos).is(BlockTags.LEAVES)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 连锁挖矿：左键挖掉一块矿石时，把和它相连的同种矿石一起挖掉。
+     * 和连伐的差别：
+     * 1) 门槛直接用 Forge 的 forge:ores 标签，只有矿石参与连锁，玩家拿矿块搭的房子不受影响；
+     * 2) 相邻判定用 26 邻域（连伐是 6 面），矿石脉经常只靠斜角连在一起，6 面会剩一堆尾巴；
+     * 3) 挖不动的方块不连锁（工具等级不够时原版是不掉落的，连锁过去等于白毁矿）；
+     * 4) 潜行时不触发，留一个"只挖这一块"的后门。
+     * 同样用 removeBlock + 手动结算掉落，避免 BreakEvent 自己再触发一遍变成无限递归。
+     */
+    @SubscribeEvent
+    public static void onVeinMining(BlockEvent.BreakEvent event) {
+        if (event.isCanceled()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        ItemStack tool = player.getMainHandItem();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.VEIN_MINING.get(), tool);
+        BlockState originState = event.getState();
+        if (level <= 0 || !(tool.getItem() instanceof PickaxeItem)
+                || !originState.is(Tags.Blocks.ORES) || player.isShiftKeyDown()) {
+            return;
+        }
+
+        int limit = VEIN_MINING_LIMIT[level];
+        BlockPos origin = event.getPos().immutable();
+        Set<BlockPos> visited = new HashSet<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        visited.add(origin);
+        queue.add(origin);
+        int broken = 0;
+
+        while (!queue.isEmpty() && broken < limit - 1 && !tool.isEmpty()) {
+            BlockPos pos = queue.poll();
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) {
+                            continue;
+                        }
+                        BlockPos next = pos.offset(dx, dy, dz);
+                        if (!visited.add(next)) {
+                            continue;
+                        }
+                        if (serverLevel.getBlockState(next).is(originState.getBlock())) {
+                            queue.add(next);
+                        }
+                    }
+                }
+            }
+            if (pos.equals(origin)) {
+                // 这一块交给原流程去毁，这里只负责把相邻矿收进队列
+                continue;
+            }
+            BlockState state = serverLevel.getBlockState(pos);
+            if (!state.is(originState.getBlock())) {
+                continue;
+            }
+            if (!player.hasCorrectToolForDrops(state)) {
+                continue;
+            }
+            List<ItemStack> drops = Block.getDrops(state, serverLevel, pos,
+                    serverLevel.getBlockEntity(pos), player, tool);
+            serverLevel.removeBlock(pos, false);
+            for (ItemStack drop : drops) {
+                Block.popResource(serverLevel, pos, drop);
+            }
+            tool.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+            broken++;
+        }
+    }
+
+    /**
+     * 斩首：用带斩首的斧子打死生物时，按等级概率直接掉出它的头。
+     * 只认原版真有头物品的那几种（僵尸系/骷髅系/苦力怕/凋灵骷髅/末影龙/猪灵/玩家），
+     * 没头的生物 headFor 直接返回空，不参与判定。
+     * 玩家头要连皮肤一起给，所以走 GameProfile 写进 SkullOwner，不是一个空白的玩家头。
+     * 这里也是"追加"掉落：原版那 2.5% 的掉头几率照旧，偶尔会一次掉两个。
+     */
+    @SubscribeEvent
+    public static void onBeheading(LivingDeathEvent event) {
+        LivingEntity victim = event.getEntity();
+        if (!(victim.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (!(event.getSource().getEntity() instanceof Player player)) {
+            return;
+        }
+        ItemStack tool = player.getMainHandItem();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.BEHEADING.get(), tool);
+        if (level <= 0 || !(tool.getItem() instanceof AxeItem)) {
+            return;
+        }
+        ItemStack head = headFor(victim);
+        if (head.isEmpty() || serverLevel.random.nextFloat() >= BEHEADING_CHANCE[level]) {
+            return;
+        }
+        Block.popResource(serverLevel, victim.blockPosition(), head);
+    }
+
+    private static ItemStack headFor(LivingEntity victim) {
+        EntityType<?> type = victim.getType();
+        if (type == EntityType.PLAYER && victim instanceof Player target) {
+            ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+            head.getOrCreateTag().put("SkullOwner",
+                    NbtUtils.writeGameProfile(new CompoundTag(), target.getGameProfile()));
+            return head;
+        }
+        if (type == EntityType.ZOMBIE || type == EntityType.ZOMBIE_VILLAGER
+                || type == EntityType.HUSK || type == EntityType.DROWNED) {
+            return new ItemStack(Items.ZOMBIE_HEAD);
+        }
+        if (type == EntityType.SKELETON || type == EntityType.STRAY) {
+            return new ItemStack(Items.SKELETON_SKULL);
+        }
+        if (type == EntityType.WITHER_SKELETON) {
+            return new ItemStack(Items.WITHER_SKELETON_SKULL);
+        }
+        if (type == EntityType.CREEPER) {
+            return new ItemStack(Items.CREEPER_HEAD);
+        }
+        if (type == EntityType.ENDER_DRAGON) {
+            return new ItemStack(Items.DRAGON_HEAD);
+        }
+        if (type == EntityType.PIGLIN) {
+            return new ItemStack(Items.PIGLIN_HEAD);
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * 满舱：钓上东西时按等级额外补 0~等级 份同样的东西。
+     * 数量照抄原版 ore_drops 那条时运公式，上限同样是 1+等级 倍。
+     * 注意"同样的东西"是真的同样——抽到附魔书，就会多出一本一模一样的附魔书。
+     */
+    @SubscribeEvent
+    public static void onBountifulCatch(ItemFishedEvent event) {
+        Player player = event.getEntity();
+        ItemStack tool = player.getMainHandItem();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.BOUNTIFUL_CATCH.get(), tool);
+        if (level <= 0 || !(tool.getItem() instanceof FishingRodItem)) {
+            return;
+        }
+        RandomSource random = player.level().random;
+        List<ItemStack> drops = event.getDrops();
+        // 只按进入时的条目数循环，扩容出来的新条目不再参与，免得连锁放大
+        int size = drops.size();
+        for (int i = 0; i < size; i++) {
+            ItemStack drop = drops.get(i);
+            if (drop.isEmpty()) {
+                continue;
+            }
+            int extra = random.nextInt(level + 2) - 1;
+            if (extra > 0) {
+                drop.grow(extra);
+            }
+        }
+    }
+
+    /**
+     * 净水：钓上垃圾时按等级有概率把它整条换成鱼。
+     * 跟海之眷顾不冲突——那个是在抽奖阶段提高宝藏权重，这个是事后把已经抽到的垃圾回收掉。
+     */
+    @SubscribeEvent
+    public static void onClearWater(ItemFishedEvent event) {
+        Player player = event.getEntity();
+        ItemStack tool = player.getMainHandItem();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.CLEAR_WATER.get(), tool);
+        if (level <= 0 || !(tool.getItem() instanceof FishingRodItem)) {
+            return;
+        }
+        RandomSource random = player.level().random;
+        List<ItemStack> drops = event.getDrops();
+        for (int i = 0; i < drops.size(); i++) {
+            ItemStack drop = drops.get(i);
+            if (drop.isEmpty() || !FISHING_JUNK.contains(drop.getItem())) {
+                continue;
+            }
+            if (random.nextFloat() >= CLEAR_WATER_CHANCE[level]) {
+                continue;
+            }
+            drops.set(i, new ItemStack(randomFish(random)));
+        }
+    }
+
+    /**
+     * 鱼种权重按原版 fishing_fish 的分布大致来：鳕鱼最多、热带鱼最稀。
+     */
+    private static Item randomFish(RandomSource random) {
+        int roll = random.nextInt(100);
+        if (roll < 60) {
+            return Items.COD;
+        }
+        if (roll < 85) {
+            return Items.SALMON;
+        }
+        if (roll < 98) {
+            return Items.PUFFERFISH;
+        }
+        return Items.TROPICAL_FISH;
+    }
+
+    /**
+     * 久钓：钓上东西时把这竿的耐久磨损补回来。
+     * 原版钓上东西会扣 1 点，这里先补 level 点：1 级刚好抵平，2~3 级会净回 1~2 点。
+     * 空杆那一次不掉东西、也就没有 ItemFishedEvent 可挂，所以那种损耗补不到。
+     */
+    @SubscribeEvent
+    public static void onDurableAngler(ItemFishedEvent event) {
+        Player player = event.getEntity();
+        ItemStack tool = player.getMainHandItem();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.DURABLE_ANGLER.get(), tool);
+        if (level <= 0 || !(tool.getItem() instanceof FishingRodItem)) {
+            return;
+        }
+        if (tool.getDamageValue() > 0) {
+            tool.setDamageValue(Math.max(0, tool.getDamageValue() - level));
+        }
+    }
+
+    /**
+     * 巧剪：仿效率，剪刀挖"剪刀擅长"的那几类方块时按等级提速（×2 / ×3 / ×4）。
+     * 走 PlayerEvent.BreakSpeed，不动挖掘逻辑本身，也不影响原版对工具等级的判定。
+     * 只作用在树叶、羊毛、蛛网、蜂巢、藤蔓上——剪刀挖别的东西本来就不掉落，
+     * 跟着一起加速只会变成"更快地挖掉一堆没用的方块"。
+     */
+    @SubscribeEvent
+    public static void onQuickShear(PlayerEvent.BreakSpeed event) {
+        Player player = event.getEntity();
+        ItemStack tool = player.getMainHandItem();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.QUICK_SHEAR.get(), tool);
+        if (level <= 0 || !(tool.getItem() instanceof ShearsItem) || !isShearBlock(event.getState())) {
+            return;
+        }
+        event.setNewSpeed(event.getNewSpeed() * (1.0F + level));
+    }
+
+    private static boolean isShearBlock(BlockState state) {
+        return state.is(BlockTags.LEAVES)
+                || state.is(BlockTags.WOOL)
+                || state.is(Blocks.COBWEB)
+                || state.is(Blocks.BEEHIVE)
+                || state.is(Blocks.BEE_NEST)
+                || state.is(Blocks.VINE);
+    }
+
+    /**
+     * 丰毛：仿时运，剪羊毛时额外掉同色羊毛。
+     * 数量直接照抄原版 ore_drops 那条时运公式：
+     * 倍数 = 1 + max(0, nextInt(等级 + 2) - 1)，也就是 1~1+等级 倍，
+     * 所以 1 级最多 +1、3 级最多 +3，跟时运在矿石上的上限完全一致。
+     * 挂在 EntityInteract 上、在原版剪毛逻辑之前把额外的羊毛吐出来——
+     * 羊剪完还是那只羊，所以不需要等它先被剪。
+     */
+    @SubscribeEvent
+    public static void onShearWool(PlayerInteractEvent.EntityInteract event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        if (!(event.getTarget() instanceof Sheep sheep)) {
+            return;
+        }
+        ItemStack tool = event.getItemStack();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.WOOL_BOUNTY.get(), tool);
+        if (level <= 0 || !(tool.getItem() instanceof ShearsItem) || !sheep.readyForShearing()) {
+            return;
+        }
+        if (!(sheep.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        int bonus = serverLevel.random.nextInt(level + 2) - 1;
+        if (bonus <= 0) {
+            return;
+        }
+        Item wool = woolFor(sheep.getColor());
+        for (int i = 0; i < bonus; i++) {
+            Block.popResource(serverLevel, sheep.blockPosition(), new ItemStack(wool));
+        }
+    }
+
+    /**
+     * 染料色 → 羊毛物品。原版 Sheep.ITEM_BY_DYE 是 private，只能自己列一遍。
+     */
+    private static Item woolFor(DyeColor color) {
+        return switch (color) {
+            case ORANGE -> Items.ORANGE_WOOL;
+            case MAGENTA -> Items.MAGENTA_WOOL;
+            case LIGHT_BLUE -> Items.LIGHT_BLUE_WOOL;
+            case YELLOW -> Items.YELLOW_WOOL;
+            case LIME -> Items.LIME_WOOL;
+            case PINK -> Items.PINK_WOOL;
+            case GRAY -> Items.GRAY_WOOL;
+            case LIGHT_GRAY -> Items.LIGHT_GRAY_WOOL;
+            case CYAN -> Items.CYAN_WOOL;
+            case PURPLE -> Items.PURPLE_WOOL;
+            case BLUE -> Items.BLUE_WOOL;
+            case BROWN -> Items.BROWN_WOOL;
+            case GREEN -> Items.GREEN_WOOL;
+            case RED -> Items.RED_WOOL;
+            case BLACK -> Items.BLACK_WOOL;
+            default -> Items.WHITE_WOOL;
+        };
+    }
+
+    /**
+     * 饱食：饥饿值低于阈值时按间隔直接 +1。
+     * 注意只补饥饿值不补饱和度（eat 的第二个参数给 0），
+     * 否则玩家站着不动就能一直吃原版的快速自然回复。
+     */
+    @SubscribeEvent
+    public static void onSatietyTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
+            return;
+        }
+        Player player = event.player;
+        if (player.level().isClientSide()) {
+            return;
+        }
+        int level = armorLevel(player, EnchantFusion.SATIETY.get());
+        if (level <= 0) {
+            return;
+        }
+        if (player.getFoodData().getFoodLevel() >= SATIETY_THRESHOLD[level]) {
+            return;
+        }
+        if (player.tickCount % SATIETY_INTERVAL[level] != 0) {
+            return;
+        }
+        player.getFoodData().eat(1, 0.0F);
+    }
+
+    /**
+     * 锄头两本的公共入口：右键耕地。
+     * 认耕地而不是认作物本体，是因为作物没有碰撞箱，玩家的射线会直接穿到下面那格耕地上，
+     * 事件的 pos 本来就是耕地，上方一格才是作物。
+     * 收割优先——成熟就打成熟那一手；没成熟才轮到催熟。
+     * 命中之后一律 cancel，把锄头原本的行为吃掉，免得一边收割一边翻土。
+     */
+    @SubscribeEvent
+    public static void onHoeUseOnPlant(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        Player player = event.getEntity();
+        ItemStack tool = player.getItemInHand(event.getHand());
+        if (!(tool.getItem() instanceof HoeItem)) {
+            return;
+        }
+        Level level = event.getLevel();
+        BlockPos plantPos = resolvePlantPos(level, event.getPos());
+        if (plantPos == null) {
+            return;
+        }
+
+        if (EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.HARVEST.get(), tool) > 0
+                && tryHarvest(level, plantPos, player, tool)) {
+            event.setCanceled(true);
+            return;
+        }
+
+        int ripenLevel = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.RIPEN.get(), tool);
+        if (ripenLevel > 0 && tryRipen(level, plantPos, ripenLevel, player, tool)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * 定位这一次右键真正要作用的那一格植株。
+     * 作物（小麦/胡萝卜/甜莓…）没有碰撞箱，射线会直接穿过去打到下面那格地面上，
+     * 所以先在"点到的本格"和"上一格"两处找；
+     * 甘蔗和仙人掌是一整列茎块，能收的只有最顶上那一截，找到之后再爬到顶。
+     */
+    private static BlockPos resolvePlantPos(Level level, BlockPos pos) {
+        BlockState clicked = level.getBlockState(pos);
+        BlockPos plantPos;
+        if (isHoePlant(clicked)) {
+            plantPos = pos;
+        } else if (isHoePlant(level.getBlockState(pos.above()))) {
+            plantPos = pos.above();
+        } else {
+            return null;
+        }
+        BlockState plant = level.getBlockState(plantPos);
+        if (plant.getBlock() instanceof SugarCaneBlock || plant.getBlock() instanceof CactusBlock) {
+            int guard = 0;
+            while (guard++ < 4 && level.getBlockState(plantPos.above()).is(plant.getBlock())) {
+                plantPos = plantPos.above();
+            }
+        }
+        return plantPos;
+    }
+
+    /**
+     * 锄头两本认的植株：耕地上的作物、甜浆果丛、甘蔗、仙人掌。
+     */
+    private static boolean isHoePlant(BlockState state) {
+        Block block = state.getBlock();
+        return block instanceof CropBlock
+                || block instanceof SweetBerryBushBlock
+                || block instanceof SugarCaneBlock
+                || block instanceof CactusBlock;
+    }
+
+    /**
+     * 连锁收割：左键把一格作物打掉时，把它周围一圈成熟的同类作物一起收走。
+     * 被打掉的那一格走原版流程正常掉（左键就是想清掉它），只有扩散到的那些才"收完留植株"。
+     * 只认作物：甘蔗和仙人掌是整列生长的，横向扩散没有意义，交给右键的收割处理。
+     */
+    @SubscribeEvent
+    public static void onChainHarvest(BlockEvent.BreakEvent event) {
+        if (event.isCanceled()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        ItemStack tool = player.getMainHandItem();
+        int level = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.CHAIN_HARVEST.get(), tool);
+        BlockState broken = event.getState();
+        if (level <= 0 || !(tool.getItem() instanceof HoeItem) || !(broken.getBlock() instanceof CropBlock)) {
+            return;
+        }
+
+        int radius = CHAIN_HARVEST_RADIUS[level];
+        BlockPos origin = event.getPos().immutable();
+        // 纵向给 ±1 是留给梯田那种错层的农田，正常平地上就是同一层
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-radius, -1, -radius),
+                origin.offset(radius, 1, radius))) {
+            if (pos.equals(origin)) {
+                continue;
+            }
+            if (tool.isEmpty()) {
+                break;
+            }
+            BlockState state = serverLevel.getBlockState(pos);
+            if (state.getBlock() != broken.getBlock() || !isMatureCrop(serverLevel, pos)) {
+                continue;
+            }
+            List<ItemStack> drops = Block.getDrops(state, serverLevel, pos, null, player, tool);
+            serverLevel.setBlock(pos, replantState(state), Block.UPDATE_ALL);
+            for (ItemStack drop : drops) {
+                Block.popResource(serverLevel, pos, drop);
+            }
+            // 每多收一格扣 1 点耐久，不然一把锄头能把整片田一次扫完还不掉耐久
+            tool.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        }
+    }
+
+    /**
+     * 收割：成熟了才收，收完把植株留在原地继续长。
+     * 客户端只需要判断出"这一下该取消"，真正动世界的活全在服务端。
+     */
+    private static boolean tryHarvest(Level level, BlockPos plantPos, Player player, ItemStack tool) {
+        BlockState state = level.getBlockState(plantPos);
+        Block block = state.getBlock();
+        if (block instanceof SugarCaneBlock || block instanceof CactusBlock) {
+            return harvestSegment(level, plantPos, player, tool);
+        }
+        if (block instanceof SweetBerryBushBlock) {
+            return harvestBerries(level, plantPos, player, tool);
+        }
+        if (!(block instanceof CropBlock) || !isMatureCrop(level, plantPos)) {
+            return false;
+        }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return true;
+        }
+        // 掉落用真实玩家和手上这把锄头去算，附魔/时运一类的东西才不会漏
+        List<ItemStack> drops = Block.getDrops(state, serverLevel, plantPos, null, player, tool);
+        serverLevel.setBlock(plantPos, replantState(state), Block.UPDATE_ALL);
+        for (ItemStack drop : drops) {
+            Block.popResource(serverLevel, plantPos, drop);
+        }
+        tool.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        return true;
+    }
+
+    /**
+     * 甘蔗 / 仙人掌：整列茎块自身就是"果实"，能收的只有最顶上那一截。
+     * 收走顶上一截、下面至少留一截继续往上长，所以既不用补种也不会一次把植株铲平。
+     * 这两种方块的老化值不会停在"熟"的状态（顶到 15 立刻抽新的一截），
+     * 所以不能像作物那样用 age 当成熟判据，只能按列高来。
+     */
+    private static boolean harvestSegment(Level level, BlockPos topPos, Player player, ItemStack tool) {
+        BlockState state = level.getBlockState(topPos);
+        if (!level.getBlockState(topPos.below()).is(state.getBlock())) {
+            return false;
+        }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return true;
+        }
+        Item drop = state.is(Blocks.SUGAR_CANE) ? Items.SUGAR_CANE : Items.CACTUS;
+        serverLevel.removeBlock(topPos, false);
+        Block.popResource(serverLevel, topPos, new ItemStack(drop));
+        tool.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        return true;
+    }
+
+    /**
+     * 甜浆果丛：原版右键本来就是采摘，这里只是把"采完回到什么状态"改成 age = 0。
+     * 成熟(3)时给 2~3 颗，跟原版手摘一致。
+     */
+    private static boolean harvestBerries(Level level, BlockPos plantPos, Player player, ItemStack tool) {
+        BlockState state = level.getBlockState(plantPos);
+        IntegerProperty age = ageProperty(state);
+        if (age == null || state.getValue(age) < SweetBerryBushBlock.MAX_AGE) {
+            return false;
+        }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return true;
+        }
+        int count = 2 + serverLevel.random.nextInt(2);
+        serverLevel.setBlock(plantPos, state.setValue(age, 0), Block.UPDATE_ALL);
+        Block.popResource(serverLevel, plantPos, new ItemStack(Items.SWEET_BERRIES, count));
+        tool.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        return true;
+    }
+
+    /**
+     * 催熟：撒 level 次骨粉，不消耗真骨粉，每次右键固定扣 1 点耐久。
+     * 直接走 performBonemeal、跳过 isBonemealSuccess 的随机判定——
+     * 拿附魔槽和诅咒换来的应该是确定性催熟，不该有一次空放。
+     * 甘蔗和仙人掌不吃骨粉，走 ripenSegment 手动推老化值。
+     */
+    private static boolean tryRipen(Level level, BlockPos plantPos, int times, Player player, ItemStack tool) {
+        BlockState state = level.getBlockState(plantPos);
+        if (state.getBlock() instanceof SugarCaneBlock || state.getBlock() instanceof CactusBlock) {
+            return ripenSegment(level, plantPos, times, player, tool);
+        }
+        if (!(state.getBlock() instanceof BonemealableBlock growable)
+                || !(state.getBlock() instanceof CropBlock || state.getBlock() instanceof SweetBerryBushBlock)) {
+            return false;
+        }
+        if (!growable.isValidBonemealTarget(level, plantPos, state, level.isClientSide)) {
+            return false;
+        }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return true;
+        }
+        for (int i = 0; i < times; i++) {
+            BlockState current = serverLevel.getBlockState(plantPos);
+            if (!(current.getBlock() instanceof BonemealableBlock currentGrowable)
+                    || !currentGrowable.isValidBonemealTarget(serverLevel, plantPos, current, false)) {
+                break;
+            }
+            currentGrowable.performBonemeal(serverLevel, serverLevel.random, plantPos, current);
+        }
+        tool.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        return true;
+    }
+
+    /**
+     * 甘蔗 / 仙人掌的催熟：这两种不吃骨粉，只能直接推老化值（每级 +5，满 15 即抽新的一截）。
+     * 一次推满就直接把新的一截放上去，省得玩家再等一轮随机刻；
+     * 列高已经到 3 或者顶上被挡住就催不动，直接不消耗耐久。
+     */
+    private static boolean ripenSegment(Level level, BlockPos topPos, int times, Player player, ItemStack tool) {
+        BlockState state = level.getBlockState(topPos);
+        IntegerProperty age = ageProperty(state);
+        if (age == null || !level.isEmptyBlock(topPos.above())) {
+            return false;
+        }
+        // 甘蔗/仙人掌最高长到 3 截，已经长满就没什么可催的
+        int height = 1;
+        while (height < SEGMENT_MAX_HEIGHT && level.getBlockState(topPos.below(height)).is(state.getBlock())) {
+            height++;
+        }
+        if (height >= SEGMENT_MAX_HEIGHT) {
+            return false;
+        }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return true;
+        }
+        int target = state.getValue(age) + SEGMENT_AGE_PER_LEVEL * times;
+        if (target >= SEGMENT_MAX_AGE) {
+            serverLevel.setBlock(topPos, state.setValue(age, 0), Block.UPDATE_ALL);
+            serverLevel.setBlockAndUpdate(topPos.above(), state.getBlock().defaultBlockState());
+        } else {
+            serverLevel.setBlock(topPos, state.setValue(age, target), Block.UPDATE_ALL);
+        }
+        tool.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        return true;
+    }
+
+    /**
+     * 取方块状态里的 age 属性：小麦是 0~7、甜菜是 0~3、甘蔗/仙人掌是 0~15，
+     * 属性对象各不相同，只能按名字捞。
+     */
+    private static IntegerProperty ageProperty(BlockState state) {
+        for (Property<?> property : state.getProperties()) {
+            if ("age".equals(property.getName()) && property instanceof IntegerProperty age) {
+                return age;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 成熟判定直接借 BonemealableBlock：对作物而言"不能再撒骨粉"就等于"已经长到头了"，
+     * 比自己读 AGE 上限少踩一堆自带 MAX_AGE 的坑（甜菜是 0~3，小麦是 0~7）。
+     */
+    private static boolean isMatureCrop(Level level, BlockPos cropPos) {
+        BlockState state = level.getBlockState(cropPos);
+        if (!(state.getBlock() instanceof CropBlock) || !(state.getBlock() instanceof BonemealableBlock growable)) {
+            return false;
+        }
+        return !growable.isValidBonemealTarget(level, cropPos, state, level.isClientSide);
+    }
+
+    /**
+     * 把作物状态拨回刚种下的样子：age 属性归零，其余属性（比如甜菜的方向）原样保留。
+     */
+    private static BlockState replantState(BlockState state) {
+        for (Property<?> property : state.getProperties()) {
+            if ("age".equals(property.getName()) && property instanceof IntegerProperty age) {
+                return state.setValue(age, 0);
+            }
+        }
+        return state;
     }
 
     /**

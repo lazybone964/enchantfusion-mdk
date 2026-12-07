@@ -65,7 +65,16 @@ public class FusionRecipeProvider implements DataProvider {
                 DataProvider.saveStable(cache, buildFracturedArmor(), dir.resolve("fractured_armor.json")),
                 DataProvider.saveStable(cache, buildReflectiveArmor(), dir.resolve("reflective_armor.json")),
                 // 三叉戟：忠诚 + 引雷 + 激流 + 穿刺 四本 + 融合介质 → 海神之怒
-                DataProvider.saveStable(cache, buildPoseidonWrath(), dir.resolve("poseidon_wrath.json"))
+                DataProvider.saveStable(cache, buildPoseidonWrath(), dir.resolve("poseidon_wrath.json")),
+                // 便利分支：绑定诅咒书 + 面包 → 饱食（匍行/连伐走代码分支，因为介质要认"任意羊毛/任意斧"）
+                DataProvider.saveStable(cache, buildSatiety(), dir.resolve("satiety.json")),
+                // 锄头：绑定诅咒书 + 骨粉 → 催熟，绑定诅咒书 + 剪刀 → 收割，收割书 + 南瓜 → 连锁收割
+                DataProvider.saveStable(cache, buildRipen(), dir.resolve("ripen.json")),
+                DataProvider.saveStable(cache, buildHarvest(), dir.resolve("harvest.json")),
+                DataProvider.saveStable(cache, buildChainHarvest(), dir.resolve("chain_harvest.json")),
+                // 钓鱼竿：消失诅咒书 + 睡莲 → 净水，经验修补书 + 线 → 久钓
+                DataProvider.saveStable(cache, buildClearWater(), dir.resolve("clear_water.json")),
+                DataProvider.saveStable(cache, buildDurableAngler(), dir.resolve("durable_angler.json"))
         );
     }
 
@@ -486,6 +495,111 @@ public class FusionRecipeProvider implements DataProvider {
         json.addProperty("level_mode", "max_input");
         json.addProperty("output_count", 1);
         json.addProperty("cost_per_level", 20);
+        return json;
+    }
+
+    /**
+     * 饱食：绑定诅咒书 + 面包 → 饱食书。
+     * 和药水祝福系同一个根（绑定诅咒），用诅咒换便利；面包是普通物品，没有子类型。
+     */
+    private JsonObject buildSatiety() {
+        JsonObject json = new JsonObject();
+        json.addProperty("catalyst", "minecraft:bread");
+        JsonArray inputs = new JsonArray();
+        inputs.add("minecraft:binding_curse");
+        json.add("input_enchants", inputs);
+
+        JsonObject outputs = new JsonObject();
+        outputs.addProperty("enchantfusion:satiety", 3);
+        json.add("output_enchants", outputs);
+        json.addProperty("level_mode", "max_input");
+        json.addProperty("output_count", 1);
+        json.addProperty("cost_per_level", 10);
+        return json;
+    }
+
+    private JsonObject buildRipen() {
+        JsonObject json = new JsonObject();
+        json.addProperty("catalyst", "minecraft:bone_meal");
+        JsonArray inputs = new JsonArray();
+        inputs.add("minecraft:binding_curse");
+        json.add("input_enchants", inputs);
+
+        // 催熟给固定 3 级：绑定诅咒书本身只有 1 级，走 max_input 只会得到 1 级
+        JsonObject outputs = new JsonObject();
+        outputs.addProperty("enchantfusion:ripen", 3);
+        json.add("output_enchants", outputs);
+        json.addProperty("level_mode", "fixed");
+        json.addProperty("output_count", 1);
+        json.addProperty("cost", 15);
+        return json;
+    }
+
+    private JsonObject buildHarvest() {
+        JsonObject json = new JsonObject();
+        json.addProperty("catalyst", "minecraft:shears");
+        JsonArray inputs = new JsonArray();
+        inputs.add("minecraft:binding_curse");
+        json.add("input_enchants", inputs);
+
+        // 收割是单级附魔，固定给 1 级
+        JsonObject outputs = new JsonObject();
+        outputs.addProperty("enchantfusion:harvest", 1);
+        json.add("output_enchants", outputs);
+        json.addProperty("level_mode", "fixed");
+        json.addProperty("output_count", 1);
+        json.addProperty("cost", 20);
+        return json;
+    }
+
+    private JsonObject buildChainHarvest() {
+        JsonObject json = new JsonObject();
+        json.addProperty("catalyst", "minecraft:pumpkin");
+        JsonArray inputs = new JsonArray();
+        inputs.add("enchantfusion:harvest");
+        json.add("input_enchants", inputs);
+
+        // 收割书本身只有 1 级，走 max_input 也只会得到 1 级，这里直接给满
+        JsonObject outputs = new JsonObject();
+        outputs.addProperty("enchantfusion:chain_harvest", 3);
+        json.add("output_enchants", outputs);
+        json.addProperty("level_mode", "fixed");
+        json.addProperty("output_count", 1);
+        json.addProperty("cost", 20);
+        return json;
+    }
+
+    private JsonObject buildClearWater() {
+        JsonObject json = new JsonObject();
+        json.addProperty("catalyst", "minecraft:lily_pad");
+        JsonArray inputs = new JsonArray();
+        inputs.add("minecraft:vanishing_curse");
+        json.add("input_enchants", inputs);
+
+        // 消失诅咒书只有 1 级，走 max_input 只会得到 1 级，这里直接给满
+        JsonObject outputs = new JsonObject();
+        outputs.addProperty("enchantfusion:clear_water", 3);
+        json.add("output_enchants", outputs);
+        json.addProperty("level_mode", "fixed");
+        json.addProperty("output_count", 1);
+        json.addProperty("cost", 20);
+        return json;
+    }
+
+    private JsonObject buildDurableAngler() {
+        JsonObject json = new JsonObject();
+        json.addProperty("catalyst", "minecraft:string");
+        JsonArray inputs = new JsonArray();
+        inputs.add("minecraft:mending");
+        json.add("input_enchants", inputs);
+
+        // 1 级刚好抵平"钓上东西扣的 1 点"，再往上的等级要靠自己合书
+        JsonObject outputs = new JsonObject();
+        outputs.addProperty("enchantfusion:durable_angler", 1);
+        json.add("output_enchants", outputs);
+        json.addProperty("level_mode", "fixed");
+        json.addProperty("output_count", 1);
+        json.addProperty("cost", 20);
         return json;
     }
 

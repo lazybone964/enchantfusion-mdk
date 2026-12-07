@@ -1,0 +1,12 @@
+{
+  "catalyst": "minecraft:lily_pad",
+  "cost": 20,
+  "input_enchants": [
+    "minecraft:vanishing_curse"
+  ],
+  "level_mode": "fixed",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:clear_water": 3
+  }
+}

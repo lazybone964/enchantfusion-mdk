@@ -68,5 +68,18 @@ public class EFZhLangProvider extends LanguageProvider {
         add("enchantment.enchantfusion.fractured_armor", "裂化之甲");
         add("enchantment.enchantfusion.reflective_armor", "反伤之甲");
         add("enchantment.enchantfusion.poseidon_wrath", "海神之怒");
+        add("enchantment.enchantfusion.prone", "匍行");
+        add("enchantment.enchantfusion.timber", "连伐");
+        add("enchantment.enchantfusion.vein_mining", "连锁挖矿");
+        add("enchantment.enchantfusion.beheading", "斩首");
+        add("enchantment.enchantfusion.satiety", "饱食");
+        add("enchantment.enchantfusion.ripen", "催熟");
+        add("enchantment.enchantfusion.harvest", "收割");
+        add("enchantment.enchantfusion.chain_harvest", "连锁收割");
+        add("enchantment.enchantfusion.quick_shear", "巧剪");
+        add("enchantment.enchantfusion.wool_bounty", "丰毛");
+        add("enchantment.enchantfusion.bountiful_catch", "满舱");
+        add("enchantment.enchantfusion.clear_water", "净水");
+        add("enchantment.enchantfusion.durable_angler", "久钓");
     }
 }

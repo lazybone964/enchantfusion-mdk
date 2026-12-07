@@ -68,5 +68,18 @@ public class EFEnLangProvider extends LanguageProvider {
         add("enchantment.enchantfusion.fractured_armor", "Fractured Armor");
         add("enchantment.enchantfusion.reflective_armor", "Reflective Armor");
         add("enchantment.enchantfusion.poseidon_wrath", "Poseidon's Wrath");
+        add("enchantment.enchantfusion.prone", "Prone");
+        add("enchantment.enchantfusion.timber", "Timber");
+        add("enchantment.enchantfusion.vein_mining", "Vein Mining");
+        add("enchantment.enchantfusion.beheading", "Beheading");
+        add("enchantment.enchantfusion.satiety", "Satiety");
+        add("enchantment.enchantfusion.ripen", "Ripening");
+        add("enchantment.enchantfusion.harvest", "Harvest");
+        add("enchantment.enchantfusion.chain_harvest", "Chain Harvest");
+        add("enchantment.enchantfusion.quick_shear", "Quick Shear");
+        add("enchantment.enchantfusion.wool_bounty", "Wool Bounty");
+        add("enchantment.enchantfusion.bountiful_catch", "Bountiful Catch");
+        add("enchantment.enchantfusion.clear_water", "Clear Water");
+        add("enchantment.enchantfusion.durable_angler", "Durable Angler");
     }
 }

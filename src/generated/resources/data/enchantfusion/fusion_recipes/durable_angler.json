@@ -1,0 +1,12 @@
+{
+  "catalyst": "minecraft:string",
+  "cost": 20,
+  "input_enchants": [
+    "minecraft:mending"
+  ],
+  "level_mode": "fixed",
+  "output_count": 1,
+  "output_enchants": {
+    "enchantfusion:durable_angler": 1
+  }
+}

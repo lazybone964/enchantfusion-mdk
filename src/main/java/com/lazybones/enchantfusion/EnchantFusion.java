@@ -116,6 +116,47 @@ public class EnchantFusion {
     // 只吃掉引雷和穿刺的效果；忠诚/激流不复刻，也不互斥，玩家可以自己再贴。
     public static final RegistryObject<Enchantment> POSEIDON_WRATH = ENCHANTMENTS.register("poseidon_wrath",
             PoseidonWrathEnchantment::new);
+    // ===================== 便利分支（生存向，三条短链各自独立，不做融合） =====================
+    // 迅捷潜行书 + 羊毛 → 匍行（护腿，潜行不掉速，与迅捷潜行互斥）
+    public static final RegistryObject<Enchantment> PRONE = ENCHANTMENTS.register("prone",
+            ProneEnchantment::new);
+    // 效率书 + 任意斧 → 连伐（斧，砍一根原木带走整棵树）
+    public static final RegistryObject<Enchantment> TIMBER = ENCHANTMENTS.register("timber",
+            TimberEnchantment::new);
+    // 抢夺书 + 任意斧 → 斩首（斧，击杀有概率掉出对方的头）
+    public static final RegistryObject<Enchantment> BEHEADING = ENCHANTMENTS.register("beheading",
+            BeheadingEnchantment::new);
+    // 效率书 + 任意镐 → 连锁挖矿（镐，挖一块矿石带走整条矿脉）
+    public static final RegistryObject<Enchantment> VEIN_MINING = ENCHANTMENTS.register("vein_mining",
+            VeinMiningEnchantment::new);
+    // 绑定诅咒书 + 面包 → 饱食（护甲，饥饿值低于阈值自动回复）
+    public static final RegistryObject<Enchantment> SATIETY = ENCHANTMENTS.register("satiety",
+            SatietyEnchantment::new);
+    // 绑定诅咒书 + 骨粉 → 催熟（锄，右键耕地给上方作物撒骨粉）
+    public static final RegistryObject<Enchantment> RIPEN = ENCHANTMENTS.register("ripen",
+            RipenEnchantment::new);
+    // 绑定诅咒书 + 剪刀 → 收割（锄，成熟作物右键收走并重置为刚种下）
+    public static final RegistryObject<Enchantment> HARVEST = ENCHANTMENTS.register("harvest",
+            HarvestEnchantment::new);
+    // 收割书 + 南瓜 → 连锁收割（锄，左键打掉一格作物时把周围一圈成熟作物一起收走）
+    public static final RegistryObject<Enchantment> CHAIN_HARVEST = ENCHANTMENTS.register("chain_harvest",
+            ChainHarvestEnchantment::new);
+    // 绑定诅咒书 + 铁锭 → 巧剪（剪刀，仿效率：剪树叶/羊毛/蛛网一类的速度翻倍）
+    public static final RegistryObject<Enchantment> QUICK_SHEAR = ENCHANTMENTS.register("quick_shear",
+            QuickShearEnchantment::new);
+    // 绑定诅咒书 + 任意羊毛 → 丰毛（剪刀，仿时运：剪羊毛多掉同色羊毛，剪树叶更容易出树苗）
+    public static final RegistryObject<Enchantment> WOOL_BOUNTY = ENCHANTMENTS.register("wool_bounty",
+            WoolBountyEnchantment::new);
+    // ===================== 钓鱼竿三条 =====================
+    // 时运书 + 钓鱼竿 → 满舱（每次钓上东西额外多 0~等级 份同样的东西）
+    public static final RegistryObject<Enchantment> BOUNTIFUL_CATCH = ENCHANTMENTS.register("bountiful_catch",
+            BountifulCatchEnchantment::new);
+    // 消失诅咒书 + 睡莲 → 净水（钓上垃圾时按等级换成鱼）
+    public static final RegistryObject<Enchantment> CLEAR_WATER = ENCHANTMENTS.register("clear_water",
+            ClearWaterEnchantment::new);
+    // 经验修补书 + 线 → 久钓（钓上东西时补回耐久磨损）
+    public static final RegistryObject<Enchantment> DURABLE_ANGLER = ENCHANTMENTS.register("durable_angler",
+            DurableAnglerEnchantment::new);
     // ===================== 药水祝福系（绑定诅咒书 + 正面药水 → 对应祝福书，穿甲永久 buff） =====================
     public static final RegistryObject<Enchantment> STRENGTH_BLESSING = ENCHANTMENTS.register("strength_blessing",
             () -> new PotionBlessingEnchantment(MobEffects.DAMAGE_BOOST));
