@@ -212,6 +212,8 @@ public class EnchantFusion {
 
         MinecraftForge.EVENT_BUS.register(EnchantFusionEvents.class);
         MinecraftForge.EVENT_BUS.addListener(FusionRecipeManager.INSTANCE::onResourceReload);
+        // "允许互斥附魔合并"开关的网络通道（客户端按键 → 服务端 → 回推状态）
+        com.lazybones.enchantfusion.network.EFNetwork.register();
     }
 
     private void gatherData(GatherDataEvent event) {

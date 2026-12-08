@@ -58,6 +58,8 @@
   "enchantment.enchantfusion.weakness_edge": "Weakness Edge",
   "enchantment.enchantfusion.weakness_thorns": "Weakening Thorns",
   "enchantment.enchantfusion.wool_bounty": "Wool Bounty",
+  "gui.enchantfusion.conflict_allowed": "Conflicting enchants: allowed (V)",
+  "gui.enchantfusion.conflict_strict": "Conflicting enchants: vanilla (V)",
   "item.enchantfusion.copy_medium": "Copy Medium",
   "item.enchantfusion.decompose_medium": "Decompose Medium",
   "item.enchantfusion.exp_orb_tier1": "Stardust",
@@ -67,5 +69,11 @@
   "item.enchantfusion.exp_orb_tier5": "Star River",
   "item.enchantfusion.fusion_medium": "Fusion Medium",
   "itemGroup.enchantfusion": "Enchant Fusion",
+  "jei.enchantfusion.cost": "Requires %s levels",
+  "jei.enchantfusion.fusion": "Enchant Fusion",
+  "key.categories.enchantfusion": "EnchantFusion",
+  "key.enchantfusion.toggle_conflict": "Toggle conflicting enchant merging (anvil)",
+  "message.enchantfusion.conflict_allowed": "Anvil: conflicting enchantments may be merged",
+  "message.enchantfusion.conflict_strict": "Anvil: vanilla incompatibility restored",
   "tooltip.enchantfusion.exp_orb": "Right-click to gain %d experience levels"
 }

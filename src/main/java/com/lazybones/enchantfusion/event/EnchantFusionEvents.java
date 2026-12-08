@@ -1,6 +1,12 @@
 package com.lazybones.enchantfusion.event;
 
 import com.lazybones.enchantfusion.EnchantFusion;
+import com.lazybones.enchantfusion.conflict.ConflictMode;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.event.RegisterCommandsEvent;
 import com.lazybones.enchantfusion.recipe.FusionRecipe;
 import com.lazybones.enchantfusion.recipe.FusionRecipeManager;
 import com.lazybones.enchantfusion.enchantment.BlessedBodyEnchantment;
@@ -178,6 +184,45 @@ public class EnchantFusionEvents {
     // 海神之怒的穿刺：对水生生物每级 +2.5 伤害（和原版穿刺同口径）
     private static final float IMPALING_BONUS_PER_LEVEL = 2.5f;
 
+    /**
+     * 命令形式的开关，给两件事兜底：
+     * 一是按键被别的模组抢了的时候还能用，二是排查时能直接确认服务端记的到底是什么状态。
+     * 用法：/enchantfusion conflicts [on|off|toggle]
+     */
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("enchantfusion")
+                .then(Commands.literal("conflicts")
+                        .executes(ctx -> runConflictCommand(ctx.getSource(), null))
+                        .then(Commands.literal("on")
+                                .executes(ctx -> runConflictCommand(ctx.getSource(), Boolean.TRUE)))
+                        .then(Commands.literal("off")
+                                .executes(ctx -> runConflictCommand(ctx.getSource(), Boolean.FALSE)))
+                        .then(Commands.literal("toggle")
+                                .executes(ctx -> runConflictCommand(ctx.getSource(), null)))));
+    }
+
+    private static int runConflictCommand(CommandSourceStack source, Boolean value) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        boolean target = value != null ? value : !ConflictMode.serverValue(player);
+        ConflictMode.apply(player, target);
+        source.sendSuccess(() -> Component.translatable(target
+                ? "message.enchantfusion.conflict_allowed"
+                : "message.enchantfusion.conflict_strict"), false);
+        return 1;
+    }
+
+    /**
+     * 玩家上线时把"允许互斥合并"的状态推给客户端，否则客户端的镜像是默认值，
+     * 铁砧预览会和实际产物对不上。
+     */
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            com.lazybones.enchantfusion.network.EFNetwork.syncTo(player);
+        }
+    }
+
     @SubscribeEvent
     public static void onAnvilUpdate(AnvilUpdateEvent event) {
         ItemStack left = event.getLeft();
@@ -226,13 +271,19 @@ public class EnchantFusionEvents {
         boolean leftIsBook = left.getItem() instanceof EnchantedBookItem;
         boolean rightIsBook = right.getItem() instanceof EnchantedBookItem;
 
-        // ========== 附魔书 + 附魔书：只对“书”放宽互斥 ==========
-        // 融合配方是按“附魔种类集合”匹配的，所以锋利/亡灵/节肢这类互斥附魔必须先塞进同一本书，
-        // 而原版铁砧在这一步会直接判空产物。这里自己合并，忽略互斥，其余规则照原版来。
+        // ========== 附魔书 + 附魔书：开关打开时才放宽互斥 ==========
+        // 融合配方是按"附魔种类集合"匹配的，所以锋利/亡灵/节肢这类互斥附魔必须先塞进同一本书，
+        // 而原版铁砧在这一步会把互斥的那几味直接丢掉。开关打开后这里自己合并、忽略互斥，其余规则照原版来；
+        // 开关关着就整个交回原版（下面的 return），玩家平时打书不会被"顺手合成冲突书"。
         if (leftIsBook && rightIsBook) {
             Map<Enchantment, Integer> rightMap = EnchantHelper.getEnchantMapOnlyBook(right);
             if (rightMap.isEmpty()) {
                 // 空白的附魔书没有合并意义，交回原版处理（原版也不会产出东西）
+                return;
+            }
+            // 严格模式（默认）：这一单整个交回原版，互斥的附魔会被原版丢掉，不会并进同一本。
+            // 只有开了开关（铁砧界面里按 V）才走下面这套忽略互斥的合并。
+            if (!ConflictMode.isAllowed(event.getPlayer())) {
                 return;
             }
             Map<Enchantment, Integer> mergedMap = new LinkedHashMap<>(EnchantHelper.getEnchantMapOnlyBook(left));

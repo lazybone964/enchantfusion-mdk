@@ -81,5 +81,14 @@ public class EFZhLangProvider extends LanguageProvider {
         add("enchantment.enchantfusion.bountiful_catch", "满舱");
         add("enchantment.enchantfusion.clear_water", "净水");
         add("enchantment.enchantfusion.durable_angler", "久钓");
+        // 铁砧互斥开关 + JEI 分类
+        add("key.categories.enchantfusion", "附魔融合");
+        add("key.enchantfusion.toggle_conflict", "切换互斥附魔合并（铁砧）");
+        add("message.enchantfusion.conflict_allowed", "铁砧：允许互斥附魔合并");
+        add("message.enchantfusion.conflict_strict", "铁砧：已恢复原版互斥规则");
+        add("gui.enchantfusion.conflict_allowed", "互斥附魔：允许合并 (V)");
+        add("gui.enchantfusion.conflict_strict", "互斥附魔：原版规则 (V)");
+        add("jei.enchantfusion.fusion", "附魔融合");
+        add("jei.enchantfusion.cost", "需要 %s 级经验");
     }
 }

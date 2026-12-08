@@ -58,6 +58,8 @@
   "enchantment.enchantfusion.weakness_edge": "虚刃",
   "enchantment.enchantfusion.weakness_thorns": "虚弱荆棘",
   "enchantment.enchantfusion.wool_bounty": "丰毛",
+  "gui.enchantfusion.conflict_allowed": "互斥附魔：允许合并 (V)",
+  "gui.enchantfusion.conflict_strict": "互斥附魔：原版规则 (V)",
   "item.enchantfusion.copy_medium": "复制介质",
   "item.enchantfusion.decompose_medium": "拆解介质",
   "item.enchantfusion.exp_orb_tier1": "星尘",
@@ -67,5 +69,11 @@
   "item.enchantfusion.exp_orb_tier5": "星河",
   "item.enchantfusion.fusion_medium": "融合介质",
   "itemGroup.enchantfusion": "融合附魔",
+  "jei.enchantfusion.cost": "需要 %s 级经验",
+  "jei.enchantfusion.fusion": "附魔融合",
+  "key.categories.enchantfusion": "附魔融合",
+  "key.enchantfusion.toggle_conflict": "切换互斥附魔合并（铁砧）",
+  "message.enchantfusion.conflict_allowed": "铁砧：允许互斥附魔合并",
+  "message.enchantfusion.conflict_strict": "铁砧：已恢复原版互斥规则",
   "tooltip.enchantfusion.exp_orb": "右键使用，获得 %d 级经验"
 }

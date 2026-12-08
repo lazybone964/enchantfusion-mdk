@@ -67,6 +67,15 @@ public class FusionRecipeManager extends SimplePreparableReloadListener<Map<Reci
 
     @Override
     protected Map<RecipeCompositeKey, FusionRecipe> prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
+        return parseAll(resourceManager);
+    }
+
+    /**
+     * 把 data/&lt;ns&gt;/fusion_recipes 下的全部 JSON 读成配方表。
+     * 抽成静态方法是为了让 JEI 插件也能直接用同一套解析逻辑——
+     * 客户端拿不到服务端那份 INSTANCE，但资源包是两边都有的。
+     */
+    public static Map<RecipeCompositeKey, FusionRecipe> parseAll(ResourceManager resourceManager) {
         Map<RecipeCompositeKey, FusionRecipe> tempMap = new HashMap<>();
         var resources = resourceManager.listResources("fusion_recipes", rl -> rl.getPath().endsWith(".json"));
 

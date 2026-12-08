@@ -81,5 +81,14 @@ public class EFEnLangProvider extends LanguageProvider {
         add("enchantment.enchantfusion.bountiful_catch", "Bountiful Catch");
         add("enchantment.enchantfusion.clear_water", "Clear Water");
         add("enchantment.enchantfusion.durable_angler", "Durable Angler");
+        // anvil conflict toggle + JEI category
+        add("key.categories.enchantfusion", "EnchantFusion");
+        add("key.enchantfusion.toggle_conflict", "Toggle conflicting enchant merging (anvil)");
+        add("message.enchantfusion.conflict_allowed", "Anvil: conflicting enchantments may be merged");
+        add("message.enchantfusion.conflict_strict", "Anvil: vanilla incompatibility restored");
+        add("gui.enchantfusion.conflict_allowed", "Conflicting enchants: allowed (V)");
+        add("gui.enchantfusion.conflict_strict", "Conflicting enchants: vanilla (V)");
+        add("jei.enchantfusion.fusion", "Enchant Fusion");
+        add("jei.enchantfusion.cost", "Requires %s levels");
     }
 }
