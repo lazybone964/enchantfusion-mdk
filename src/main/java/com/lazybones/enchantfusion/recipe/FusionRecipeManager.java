@@ -12,12 +12,22 @@ import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.TippedArrowItem;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.forgespi.language.IModFileInfo;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.io.BufferedReader;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.stream.Collectors;
 
 public class FusionRecipeManager extends SimplePreparableReloadListener<Map<RecipeCompositeKey, FusionRecipe>> {
@@ -67,36 +77,45 @@ public class FusionRecipeManager extends SimplePreparableReloadListener<Map<Reci
 
     @Override
     protected Map<RecipeCompositeKey, FusionRecipe> prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
-        return parseAll(resourceManager);
+        Map<ResourceLocation, String> raw = new LinkedHashMap<>();
+        var resources = resourceManager.listResources("fusion_recipes", rl -> rl.getPath().endsWith(".json"));
+        for (var entry : resources.entrySet()) {
+            try (BufferedReader reader = entry.getValue().openAsReader()) {
+                raw.put(entry.getKey(), reader.lines().collect(Collectors.joining("\n")));
+            } catch (Exception e) {
+                EnchantFusion.LOGGER.error("Failed read fusion recipe {}: {}", entry.getKey(), e.getMessage());
+            }
+        }
+        return parseAll(raw);
     }
 
     /**
-     * 把 data/&lt;ns&gt;/fusion_recipes 下的全部 JSON 读成配方表。
-     * 抽成静态方法是为了让 JEI 插件也能直接用同一套解析逻辑——
-     * 客户端拿不到服务端那份 INSTANCE，但资源包是两边都有的。
+     * 把"配方 ID → JSON 文本"的原始数据解析成配方表。
+     * 抽成静态方法是为了让 JEI 插件也能用同一套解析逻辑——
+     * 但客户端资源管理器是 CLIENT_RESOURCES 类型，只扫 assets/，根本看不到 data/，
+     * 所以 JEI 那边走的是 {@link #readBundled()} 直接读 jar。
      */
-    public static Map<RecipeCompositeKey, FusionRecipe> parseAll(ResourceManager resourceManager) {
+    public static Map<RecipeCompositeKey, FusionRecipe> parseAll(Map<ResourceLocation, String> rawJsonById) {
         Map<RecipeCompositeKey, FusionRecipe> tempMap = new HashMap<>();
-        var resources = resourceManager.listResources("fusion_recipes", rl -> rl.getPath().endsWith(".json"));
 
-        for (var entry : resources.entrySet()) {
+        for (var entry : rawJsonById.entrySet()) {
             ResourceLocation rl = entry.getKey();
-            try (BufferedReader reader = entry.getValue().openAsReader()) {
-                RawFusionJson raw = GSON.fromJson(reader, RawFusionJson.class);
+            try {
+                RawFusionJson raw = GSON.fromJson(entry.getValue(), RawFusionJson.class);
 
                 ResourceLocation catalystRl = ResourceLocation.parse(raw.catalyst);
                 Set<Enchantment> inputSet = raw.input_enchants.stream()
                         .map(id -> ForgeRegistries.ENCHANTMENTS.getValue(ResourceLocation.parse(id)))
                         .filter(e -> e != null)
                         .collect(Collectors.toSet());
-                if(inputSet.isEmpty()) continue;
+                if (inputSet.isEmpty()) continue;
 
                 Map<Enchantment, Integer> outputMap = new HashMap<>();
                 raw.output_enchants.forEach((idStr, level) -> {
                     Enchantment enc = ForgeRegistries.ENCHANTMENTS.getValue(ResourceLocation.parse(idStr));
-                    if(enc != null) outputMap.put(enc, level);
+                    if (enc != null) outputMap.put(enc, level);
                 });
-                if(outputMap.isEmpty()) continue;
+                if (outputMap.isEmpty()) continue;
 
                 int outputCount = raw.output_count <= 0 ? 1 : raw.output_count;
 
@@ -114,6 +133,90 @@ public class FusionRecipeManager extends SimplePreparableReloadListener<Map<Reci
             }
         }
         return tempMap;
+    }
+
+    /**
+     * 直接读模组自己带的那批内置配方。
+     *
+     * <p>为什么不用 ResourceManager：客户端那份是 {@code PackType.CLIENT_RESOURCES}，
+     * 只认 {@code assets/<ns>/...}，{@code data/<ns>/fusion_recipes} 压根不在它的索引里，
+     * 所以 JEI 在客户端上永远读不到。这里改成按 classpath / 模组文件直接翻 jar：
+     * 开发环境是输出目录（能直接列目录），正式环境是 jar（扫条目）。
+     *
+     * <p>代价是：玩家用数据包后加的融合配方不会出现在 JEI 里，只有模组自带的会。
+     */
+    public static Map<ResourceLocation, String> readBundled() {
+        String dirName = "data/" + EnchantFusion.MOD_ID + "/fusion_recipes";
+        Map<ResourceLocation, String> out = new LinkedHashMap<>();
+
+        // 1) 开发环境：资源目录直接在 classpath 上，能列目录
+        URL url = FusionRecipeManager.class.getResource("/" + dirName);
+        if (url != null && "file".equals(url.getProtocol())) {
+            try {
+                Path dir = Paths.get(url.toURI());
+                try (var files = Files.list(dir)) {
+                    files.filter(p -> p.getFileName().toString().endsWith(".json"))
+                            .forEach(p -> put(out, p.getFileName().toString(), readQuietly(p)));
+                }
+            } catch (Exception e) {
+                EnchantFusion.LOGGER.error("Failed list bundled fusion recipes: {}", e.getMessage());
+            }
+            if (!out.isEmpty()) {
+                return out;
+            }
+        }
+
+        // 2) 正式环境：从模组 jar 里扫
+        IModFileInfo info = ModList.get().getModFileById(EnchantFusion.MOD_ID);
+        if (info == null) {
+            return out;
+        }
+        Path root = info.getFile().getFilePath();
+        if (Files.isDirectory(root)) {
+            Path dir = root.resolve(dirName);
+            if (Files.isDirectory(dir)) {
+                try (var files = Files.list(dir)) {
+                    files.filter(p -> p.getFileName().toString().endsWith(".json"))
+                            .forEach(p -> put(out, p.getFileName().toString(), readQuietly(p)));
+                } catch (Exception e) {
+                    EnchantFusion.LOGGER.error("Failed list bundled fusion recipes: {}", e.getMessage());
+                }
+            }
+        } else {
+            try (JarFile jar = new JarFile(root.toFile())) {
+                var entries = jar.entries();
+                while (entries.hasMoreElements()) {
+                    JarEntry entry = entries.nextElement();
+                    String name = entry.getName();
+                    if (name.startsWith(dirName + "/") && name.endsWith(".json")) {
+                        try (var in = jar.getInputStream(entry)) {
+                            put(out, name.substring(dirName.length() + 1),
+                                    new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                EnchantFusion.LOGGER.error("Failed scan mod jar for fusion recipes: {}", e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    private static void put(Map<ResourceLocation, String> out, String fileName, String json) {
+        if (json == null) {
+            return;
+        }
+        String path = fileName.substring(0, fileName.length() - ".json".length());
+        out.put(ResourceLocation.parse(EnchantFusion.MOD_ID + ":" + path), json);
+    }
+
+    private static String readQuietly(Path path) {
+        try {
+            return Files.readString(path, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            EnchantFusion.LOGGER.error("Failed read {}: {}", path, e.getMessage());
+            return null;
+        }
     }
 
     @Override

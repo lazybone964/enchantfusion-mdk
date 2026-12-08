@@ -5,13 +5,14 @@ import com.lazybones.enchantfusion.recipe.FusionRecipe;
 import com.lazybones.enchantfusion.recipe.FusionRecipeManager;
 import com.lazybones.enchantfusion.recipe.RecipeCompositeKey;
 import com.lazybones.enchantfusion.util.EnchantHelper;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -28,9 +29,18 @@ import java.util.Map;
  *
  * <p>数据来源有两处：
  * <ul>
- *   <li>data/&lt;ns&gt;/fusion_recipes 下的 JSON（用和服务端同一套解析逻辑读，不另写一份）</li>
+ *   <li>data/&lt;ns&gt;/fusion_recipes 下的 JSON（用和服务端同一套解析逻辑，不另写一份）</li>
  *   <li>写死在 updateAnvil 里的那几条"单味书 + 材料"分支，只能在这里手工列一遍</li>
  * </ul>
+ *
+ * <p><b>两个坑，别再踩回去：</b>
+ * <ol>
+ *   <li>客户端资源管理器是 CLIENT_RESOURCES 类型，只索引 assets/，看不到 data/，
+ *       所以 JSON 只能走 {@link FusionRecipeManager#readBundled()} 直接翻 jar。</li>
+ *   <li>JEI 注册配方的时机比标签绑定更早，那一刻 ItemTags.AXES/SWORDS 全是空的。
+ *       所以工具一律按 instanceof 判断（这也正是模组自己的判定方式），
+ *       只有羊毛还依赖标签，给了 16 色硬编码兜底。</li>
+ * </ol>
  *
  * <p>原料书的等级：JSON 配方的匹配不看等级，这里统一按"该附魔的最大等级"展示，
  * 免得满级配方在 JEI 里显示成 1 级；输出等级按 level_mode 再算一次。
@@ -47,25 +57,45 @@ public final class FusionJeiRecipes {
 
     public static List<FusionJeiRecipe> build() {
         List<FusionJeiRecipe> recipes = new ArrayList<>();
+
+        int before = recipes.size();
         addJsonRecipes(recipes);
+        int jsonCount = recipes.size() - before;
+
+        before = recipes.size();
         addConversionRecipes(recipes);
+        int convertCount = recipes.size() - before;
+
+        before = recipes.size();
         addMediumRecipes(recipes);
+        int mediumCount = recipes.size() - before;
+
+        EnchantFusion.LOGGER.info("JEI fusion recipes: json={}, conversion={}, copy/decompose={}, total={}",
+                jsonCount, convertCount, mediumCount, recipes.size());
         return recipes;
     }
 
     // ---------------------------------------------------------------- JSON 配方
 
     private static void addJsonRecipes(List<FusionJeiRecipe> out) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft == null) {
+        Map<ResourceLocation, String> raw = FusionRecipeManager.readBundled();
+        if (raw.isEmpty()) {
+            EnchantFusion.LOGGER.warn("JEI: bundled fusion recipe json not found, fusion recipes will be missing");
             return;
         }
-        ResourceManager manager = minecraft.getResourceManager();
-        for (Map.Entry<RecipeCompositeKey, FusionRecipe> entry : FusionRecipeManager.parseAll(manager).entrySet()) {
+
+        int skipped = 0;
+        for (Map.Entry<RecipeCompositeKey, FusionRecipe> entry
+                : FusionRecipeManager.parseAll(raw).entrySet()) {
             FusionJeiRecipe recipe = fromJson(entry.getKey(), entry.getValue());
             if (recipe != null) {
                 out.add(recipe);
+            } else {
+                skipped++;
             }
+        }
+        if (skipped > 0) {
+            EnchantFusion.LOGGER.warn("JEI: {} fusion recipes skipped (unknown catalyst)", skipped);
         }
     }
 
@@ -133,16 +163,16 @@ public final class FusionJeiRecipes {
 
     private static void addConversionRecipes(List<FusionJeiRecipe> out) {
         // 便利分支
-        addConversion(out, Enchantments.SWIFT_SNEAK, EnchantFusion.PRONE.get(), stacksOf(ItemTags.WOOL));
-        addConversion(out, Enchantments.BLOCK_EFFICIENCY, EnchantFusion.TIMBER.get(), stacksOf(ItemTags.AXES));
-        addConversion(out, Enchantments.MOB_LOOTING, EnchantFusion.BEHEADING.get(), stacksOf(ItemTags.AXES));
-        addConversion(out, Enchantments.BLOCK_EFFICIENCY, EnchantFusion.VEIN_MINING.get(), stacksOf(ItemTags.PICKAXES));
+        addConversion(out, Enchantments.SWIFT_SNEAK, EnchantFusion.PRONE.get(), woolStacks());
+        addConversion(out, Enchantments.BLOCK_EFFICIENCY, EnchantFusion.TIMBER.get(), toolsOf(AxeItem.class));
+        addConversion(out, Enchantments.MOB_LOOTING, EnchantFusion.BEHEADING.get(), toolsOf(AxeItem.class));
+        addConversion(out, Enchantments.BLOCK_EFFICIENCY, EnchantFusion.VEIN_MINING.get(), toolsOf(PickaxeItem.class));
         addConversion(out, Enchantments.BLOCK_FORTUNE, EnchantFusion.BOUNTIFUL_CATCH.get(), single(Items.FISHING_ROD));
         addConversion(out, Enchantments.BLOCK_EFFICIENCY, EnchantFusion.QUICK_SHEAR.get(), single(Items.SHEARS));
         addConversion(out, Enchantments.BLOCK_FORTUNE, EnchantFusion.WOOL_BOUNTY.get(), single(Items.SHEARS));
 
         // 附加 / 矢 / 祝福之躯 → 刃、之矢、祝福之力（右侧都是任意剑）
-        List<ItemStack> swords = stacksOf(ItemTags.SWORDS);
+        List<ItemStack> swords = toolsOf(SwordItem.class);
         addConversion(out, Enchantments.FIRE_ASPECT, EnchantFusion.FIRE_EDGE.get(), swords);
         addConversion(out, EnchantFusion.FROST_ASPECT.get(), EnchantFusion.FROST_EDGE.get(), swords);
         addConversion(out, EnchantFusion.POISON_ASPECT.get(), EnchantFusion.POISON_EDGE.get(), swords);
@@ -164,6 +194,8 @@ public final class FusionJeiRecipes {
     private static void addConversion(List<FusionJeiRecipe> out, Enchantment source, Enchantment target,
                                       List<ItemStack> catalysts) {
         if (catalysts.isEmpty()) {
+            EnchantFusion.LOGGER.warn("JEI: no catalyst item for conversion {} -> {}",
+                    source.getDescriptionId(), target.getDescriptionId());
             return;
         }
         int level = Math.max(1, Math.min(source.getMaxLevel(), target.getMaxLevel()));
@@ -205,13 +237,39 @@ public final class FusionJeiRecipes {
         return List.of(new ItemStack(item));
     }
 
-    private static List<ItemStack> stacksOf(net.minecraft.tags.TagKey<Item> tag) {
+    /**
+     * 按物品类判断，不用标签——和模组自己 {@code right.getItem() instanceof AxeItem} 的判定一致，
+     * 也避开了"JEI 注册时标签还没绑"的问题。
+     */
+    private static List<ItemStack> toolsOf(Class<? extends Item> type) {
         List<ItemStack> list = new ArrayList<>();
         for (Item item : ForgeRegistries.ITEMS.getValues()) {
-            ItemStack stack = new ItemStack(item);
-            if (stack.is(tag)) {
-                list.add(stack);
+            if (type.isInstance(item)) {
+                list.add(new ItemStack(item));
             }
+        }
+        return list;
+    }
+
+    /** 羊毛优先按标签取，标签没绑上时退回 16 色原版羊毛。 */
+    private static List<ItemStack> woolStacks() {
+        List<ItemStack> list = new ArrayList<>();
+        for (Item item : ForgeRegistries.ITEMS.getValues()) {
+            if (new ItemStack(item).is(ItemTags.WOOL)) {
+                list.add(new ItemStack(item));
+            }
+        }
+        if (!list.isEmpty()) {
+            return list;
+        }
+        Item[] vanilla = {
+                Items.WHITE_WOOL, Items.ORANGE_WOOL, Items.MAGENTA_WOOL, Items.LIGHT_BLUE_WOOL,
+                Items.YELLOW_WOOL, Items.LIME_WOOL, Items.PINK_WOOL, Items.GRAY_WOOL,
+                Items.LIGHT_GRAY_WOOL, Items.CYAN_WOOL, Items.PURPLE_WOOL, Items.BLUE_WOOL,
+                Items.BROWN_WOOL, Items.GREEN_WOOL, Items.RED_WOOL, Items.BLACK_WOOL
+        };
+        for (Item item : vanilla) {
+            list.add(new ItemStack(item));
         }
         return list;
     }
