@@ -8,7 +8,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 祝福之力：祝福之躯书 + 任意剑（转化介质）→ 这本剑附魔书。
  * 效果不看目标，只看自己：身上每有 1 个正面药水效果，每级 +5% 伤害（封顶 +150%）。
  */
-public class BlessingPowerEnchantment extends Enchantment {
+public class BlessingPowerEnchantment extends EFEnchantment {
 
     public static final int MAX_LEVEL = 5;
 

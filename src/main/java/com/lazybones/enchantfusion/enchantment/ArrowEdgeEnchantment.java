@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 效果和刃完全一致：箭命中时先按目标"已经处于"的状态结算增伤（每级 +20%），
  * 再把该状态补上去。之矢之间互斥，但和自己的矢附魔不互斥。
  */
-public class ArrowEdgeEnchantment extends Enchantment {
+public class ArrowEdgeEnchantment extends EFEnchantment {
 
     public enum Kind {
         /** 炎火之矢：火矢书转化 */

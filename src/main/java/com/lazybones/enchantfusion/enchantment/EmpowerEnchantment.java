@@ -8,7 +8,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentCategory;
 import net.minecraftforge.registries.ForgeRegistries;
 
-public class EmpowerEnchantment extends Enchantment {
+public class EmpowerEnchantment extends EFEnchantment {
 
     /**
      * 剑 + 三叉戟都能附的自定义类别。

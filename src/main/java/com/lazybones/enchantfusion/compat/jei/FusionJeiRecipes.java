@@ -1,6 +1,7 @@
 package com.lazybones.enchantfusion.compat.jei;
 
 import com.lazybones.enchantfusion.EnchantFusion;
+import com.lazybones.enchantfusion.config.EFConfig;
 import com.lazybones.enchantfusion.recipe.FusionRecipe;
 import com.lazybones.enchantfusion.recipe.FusionRecipeManager;
 import com.lazybones.enchantfusion.recipe.RecipeCompositeKey;
@@ -12,6 +13,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionUtils;
@@ -46,11 +48,6 @@ import java.util.Map;
  * 免得满级配方在 JEI 里显示成 1 级；输出等级按 level_mode 再算一次。
  */
 public final class FusionJeiRecipes {
-
-    /** 和 EnchantFusionEvents 里的 EDGE_CONVERT_COST_PER_LEVEL 保持一致 */
-    private static final int CONVERT_COST_PER_LEVEL = 10;
-    private static final int COPY_COST = 30;
-    private static final int DECOMPOSE_COST = 20;
 
     private FusionJeiRecipes() {
     }
@@ -128,7 +125,9 @@ public final class FusionJeiRecipes {
         int cost = recipe.costPerLevel() > 0
                 ? recipe.costPerLevel() * maxOutputLevel
                 : Math.max(0, recipe.cost());
-        return new FusionJeiRecipe(EnchantHelper.createFusionBook(inputMap), catalysts, output, cost);
+        // 显示的数字必须和铁砧实际扣的一致，所以同样走配置倍率
+        return new FusionJeiRecipe(EnchantHelper.createFusionBook(inputMap), catalysts, output,
+                EFConfig.scaleFusionCost(cost));
     }
 
     /**
@@ -186,6 +185,17 @@ public final class FusionJeiRecipes {
         addConversion(out, EnchantFusion.BLESSED_BODY.get(), EnchantFusion.BLESSING_POWER.get(), swords);
         // 祝福之躯书 + 弓 → 祝福之矢
         addConversion(out, EnchantFusion.BLESSED_BODY.get(), EnchantFusion.BLESSING_SHOT.get(), single(Items.BOW));
+
+        // 盾牌：五种荆棘书 / 反伤之甲书 / 耐久书 + 任意盾牌
+        List<ItemStack> shields = toolsOf(ShieldItem.class);
+        addConversion(out, EnchantFusion.FIRE_THORNS.get(), EnchantFusion.FIRE_THORNS_SHIELD.get(), shields);
+        addConversion(out, EnchantFusion.FROST_THORNS.get(), EnchantFusion.FROST_THORNS_SHIELD.get(), shields);
+        addConversion(out, EnchantFusion.POISON_THORNS.get(), EnchantFusion.POISON_THORNS_SHIELD.get(), shields);
+        addConversion(out, EnchantFusion.WEAKNESS_THORNS.get(), EnchantFusion.WEAKNESS_THORNS_SHIELD.get(), shields);
+        addConversion(out, EnchantFusion.SLOWNESS_THORNS.get(), EnchantFusion.SLOWNESS_THORNS_SHIELD.get(), shields);
+        addConversion(out, EnchantFusion.REFLECTIVE_ARMOR.get(), EnchantFusion.SHIELD_REFLECT.get(), shields);
+        addConversion(out, EnchantFusion.FRACTURED_ARMOR.get(), EnchantFusion.FRACTURED_SHIELD.get(), shields);
+        addConversion(out, Enchantments.UNBREAKING, EnchantFusion.BULWARK.get(), shields);
     }
 
     /**
@@ -201,7 +211,7 @@ public final class FusionJeiRecipes {
         int level = Math.max(1, Math.min(source.getMaxLevel(), target.getMaxLevel()));
         ItemStack input = EnchantHelper.createFusionBook(Map.of(source, level));
         ItemStack output = EnchantHelper.createFusionBook(Map.of(target, level));
-        out.add(new FusionJeiRecipe(input, catalysts, output, CONVERT_COST_PER_LEVEL * level));
+        out.add(new FusionJeiRecipe(input, catalysts, output, EFConfig.convertCostPerLevel() * level));
     }
 
     // ------------------------------------------------------------ 复制 / 拆解
@@ -213,7 +223,7 @@ public final class FusionJeiRecipes {
             ItemStack book = EnchantHelper.createFusionBook(Map.of(sample, 1));
             ItemStack doubled = book.copy();
             doubled.setCount(2);
-            out.add(new FusionJeiRecipe(book, single(EnchantFusion.COPY_MEDIUM.get()), doubled, COPY_COST));
+            out.add(new FusionJeiRecipe(book, single(EnchantFusion.COPY_MEDIUM.get()), doubled, EFConfig.copyCost()));
         }
 
         // 拆解介质：任意附魔装备 → 一本写着它全部附魔的书（同样用示例装备代替"任意装备"）
@@ -222,13 +232,13 @@ public final class FusionJeiRecipes {
         sword.enchant(Enchantments.UNBREAKING, 1);
         out.add(new FusionJeiRecipe(sword, single(EnchantFusion.DECOMPOSE_MEDIUM.get()),
                 EnchantHelper.createFusionBook(Map.of(Enchantments.SHARPNESS, 2, Enchantments.UNBREAKING, 1)),
-                DECOMPOSE_COST));
+                EFConfig.decomposeCost()));
 
         ItemStack chestplate = new ItemStack(Items.IRON_CHESTPLATE);
         chestplate.enchant(Enchantments.ALL_DAMAGE_PROTECTION, 2);
         out.add(new FusionJeiRecipe(chestplate, single(EnchantFusion.DECOMPOSE_MEDIUM.get()),
                 EnchantHelper.createFusionBook(Map.of(Enchantments.ALL_DAMAGE_PROTECTION, 2)),
-                DECOMPOSE_COST));
+                EFConfig.decomposeCost()));
     }
 
     // ---------------------------------------------------------------- 小工具

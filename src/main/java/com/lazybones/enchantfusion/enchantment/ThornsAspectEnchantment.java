@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * 荆棘家族（护甲反制）：原版荆棘书 + 转化介质 → 对应荆棘。
  * 被打的时候把状态"回敬"给近战攻击者，等级决定时长/强度。
  */
-public class ThornsAspectEnchantment extends Enchantment {
+public class ThornsAspectEnchantment extends EFEnchantment {
 
     public enum Kind {
         /** 火焰荆棘：打火石转化，反击者着火 */

@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
  * 连锁收割是左键把一格作物打掉时，顺手把周围一圈成熟的同类作物一起收走（收一片，仍是收完留植株）。
  * 两者不互斥，可以同时贴在同一把锄头上。
  */
-public class ChainHarvestEnchantment extends Enchantment {
+public class ChainHarvestEnchantment extends EFEnchantment {
 
     public ChainHarvestEnchantment() {
         super(Rarity.RARE, EnchantFusionCategories.HOE,

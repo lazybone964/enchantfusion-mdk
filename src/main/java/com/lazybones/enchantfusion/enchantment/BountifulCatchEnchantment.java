@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 每次钓上东西，照时运那条 ore_drops 公式再补 0~等级 份同样的东西。
  * 注意是"同样的东西"——抽到的是附魔书，就会多出一本一模一样的书。
  */
-public class BountifulCatchEnchantment extends Enchantment {
+public class BountifulCatchEnchantment extends EFEnchantment {
 
     public BountifulCatchEnchantment() {
         super(Rarity.RARE, EnchantmentCategory.FISHING_ROD,

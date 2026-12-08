@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * 裂化之甲：5 本荆棘书（火焰/霜冻/毒液/虚弱/迟滞）+ 融合介质 融出来的护甲版裂化之刃。
  * 被近战命中时以自己为中心炸一圈，范围内敌人吃一份伤害并被点满五种状态。
  */
-public class FracturedArmorEnchantment extends Enchantment {
+public class FracturedArmorEnchantment extends EFEnchantment {
 
     public FracturedArmorEnchantment() {
         super(Rarity.VERY_RARE, EnchantmentCategory.ARMOR,

@@ -11,7 +11,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  *  · 附加负责把状态挂上去，刃负责施加状态 + 对已中状态的目标增伤
  *  · 刃之间互斥（一把剑只能带一种），但刃和自己的附加**不互斥**，可以先贴附加再转化刃，两段状态一起刷新
  */
-public class EdgeEnchantment extends Enchantment {
+public class EdgeEnchantment extends EFEnchantment {
 
     public enum Kind {
         FIRE, FROST, POISON, WEAKNESS, SLOWNESS

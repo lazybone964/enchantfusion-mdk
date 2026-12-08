@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * 反伤之甲：荆棘书 + 仙人掌（转化介质）→ 反伤之甲。
  * 按"敌人造成的伤害"的百分比反弹回去，百分比由附魔等级决定（每级 20%，III 级 60%）。
  */
-public class ReflectiveArmorEnchantment extends Enchantment {
+public class ReflectiveArmorEnchantment extends EFEnchantment {
 
     public ReflectiveArmorEnchantment() {
         super(Rarity.VERY_RARE, EnchantmentCategory.ARMOR,

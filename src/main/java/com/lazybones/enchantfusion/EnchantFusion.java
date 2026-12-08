@@ -1,6 +1,7 @@
 package com.lazybones.enchantfusion;
 
 import com.lazybones.enchantfusion.data.providers.*;
+import com.lazybones.enchantfusion.config.EFConfig;
 import com.lazybones.enchantfusion.enchantment.*;
 import com.lazybones.enchantfusion.event.EnchantFusionEvents;
 import com.lazybones.enchantfusion.item.custom.DecomposeMediumItem;
@@ -15,7 +16,9 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.data.event.GatherDataEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -157,6 +160,27 @@ public class EnchantFusion {
     // 经验修补书 + 线 → 久钓（钓上东西时补回耐久磨损）
     public static final RegistryObject<Enchantment> DURABLE_ANGLER = ENCHANTMENTS.register("durable_angler",
             DurableAnglerEnchantment::new);
+    // ===================== 盾牌三本（书 + 任意盾牌 转化而来） =====================
+    // 五种荆棘书 + 盾牌 → 对应棘盾（火焰 / 霜冻 / 毒液 / 虚弱 / 迟滞）
+    public static final RegistryObject<Enchantment> FIRE_THORNS_SHIELD = ENCHANTMENTS.register("fire_thorns_shield",
+            () -> new ShieldThornsEnchantment(ThornsAspectEnchantment.Kind.FIRE));
+    public static final RegistryObject<Enchantment> FROST_THORNS_SHIELD = ENCHANTMENTS.register("frost_thorns_shield",
+            () -> new ShieldThornsEnchantment(ThornsAspectEnchantment.Kind.FROST));
+    public static final RegistryObject<Enchantment> POISON_THORNS_SHIELD = ENCHANTMENTS.register("poison_thorns_shield",
+            () -> new ShieldThornsEnchantment(ThornsAspectEnchantment.Kind.POISON));
+    public static final RegistryObject<Enchantment> WEAKNESS_THORNS_SHIELD = ENCHANTMENTS.register("weakness_thorns_shield",
+            () -> new ShieldThornsEnchantment(ThornsAspectEnchantment.Kind.WEAKNESS));
+    public static final RegistryObject<Enchantment> SLOWNESS_THORNS_SHIELD = ENCHANTMENTS.register("slowness_thorns_shield",
+            () -> new ShieldThornsEnchantment(ThornsAspectEnchantment.Kind.SLOWNESS));
+    // 反伤之甲书 + 盾牌 → 反伤之盾（格挡时按挡下的伤害比例反弹）
+    public static final RegistryObject<Enchantment> SHIELD_REFLECT = ENCHANTMENTS.register("shield_reflect",
+            ShieldReflectEnchantment::new);
+    // 裂化之甲书 + 盾牌 → 裂化之盾（五种棘盾的融合版搬到盾上）
+    public static final RegistryObject<Enchantment> FRACTURED_SHIELD = ENCHANTMENTS.register("fractured_shield",
+            FracturedShieldEnchantment::new);
+    // 耐久书 + 盾牌 → 坚壁（格挡按概率不掉盾牌耐久）
+    public static final RegistryObject<Enchantment> BULWARK = ENCHANTMENTS.register("bulwark",
+            BulwarkEnchantment::new);
     // ===================== 药水祝福系（绑定诅咒书 + 正面药水 → 对应祝福书，穿甲永久 buff） =====================
     public static final RegistryObject<Enchantment> STRENGTH_BLESSING = ENCHANTMENTS.register("strength_blessing",
             () -> new PotionBlessingEnchantment(MobEffects.DAMAGE_BOOST));
@@ -212,6 +236,9 @@ public class EnchantFusion {
 
         MinecraftForge.EVENT_BUS.register(EnchantFusionEvents.class);
         MinecraftForge.EVENT_BUS.addListener(FusionRecipeManager.INSTANCE::onResourceReload);
+        // 通用配置：铁砧开关、经验成本、原版获取渠道
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, EFConfig.SPEC);
+        bus.addListener(EFConfig::onLoad);
         // "允许互斥附魔合并"开关的网络通道（客户端按键 → 服务端 → 回推状态）
         com.lazybones.enchantfusion.network.EFNetwork.register();
     }

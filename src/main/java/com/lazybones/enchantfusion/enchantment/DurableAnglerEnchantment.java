@@ -10,7 +10,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 空杆（没钓到、或者钩子挂在方块上收回来）那一次不掉东西、也就没有事件可挂，
  * 所以那种损耗补不到，只有真的钓上东西才有减免。
  */
-public class DurableAnglerEnchantment extends Enchantment {
+public class DurableAnglerEnchantment extends EFEnchantment {
 
     public DurableAnglerEnchantment() {
         super(Rarity.RARE, EnchantmentCategory.FISHING_ROD,

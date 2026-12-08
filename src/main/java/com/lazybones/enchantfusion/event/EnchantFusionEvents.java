@@ -1,6 +1,7 @@
 package com.lazybones.enchantfusion.event;
 
 import com.lazybones.enchantfusion.EnchantFusion;
+import com.lazybones.enchantfusion.config.EFConfig;
 import com.lazybones.enchantfusion.conflict.ConflictMode;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
@@ -53,6 +54,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShearsItem;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.HoeItem;
@@ -81,6 +83,7 @@ import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.living.ShieldBlockEvent;
 import net.minecraftforge.event.entity.player.ItemFishedEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -100,20 +103,14 @@ import java.util.Set;
 import java.util.UUID;
 
 public class EnchantFusionEvents {
-    private static final int COPY_COST = 30;
+    /** 复制产物数量：固定 2 本，不进配置 */
     private static final int COPY_RESULT_COUNT = 2;
-
-    // 拆解消耗等级，与复制保持一致的正式数值（调试时曾临时改成 1）
-    private static final int DECOMPOSE_COST = 20;
 
     // 霜冻附加：每级写入的冻结值。细雪冻结每 tick 衰减 2、到 140 算完全冻结，
     // 所以 240 相当于"约 6 秒的冻结窗口，其中 2.5 秒处于完全冻结（会吃冻结伤害）"
     private static final int FROST_TICKS_PER_LEVEL = 240;
 
-    // 附加书 + 剑 转成刃的每级花费
-    private static final int EDGE_CONVERT_COST_PER_LEVEL = 10;
-
-    // 刃的增伤：目标处于对应状态时，每级 +20%（II 级 +40%），可叠加各刃自己那一份
+    // 附加书 + 剑 转成刃的每级花费（实际数值读配置 convert_cost_per_level）
     private static final float EDGE_DAMAGE_PER_LEVEL = 0.2f;
 
     // 弱化之刃：目标每有 1 层负面状态（含着火/冻结），每级 +8% 伤害；总增伤封顶 150%
@@ -179,6 +176,12 @@ public class EnchantFusionEvents {
     private static final int THORNS_TICKS_PER_LEVEL = 60;
     // 反伤之甲：每级反弹所受伤的 20%（III 级 60%）
     private static final float REFLECTIVE_PER_LEVEL = 0.20f;
+
+    // ===================== 盾牌三本的参数 =====================
+    /** 盾反：按"挡下之前"的伤害反弹，每级 20%（III 级 60%） */
+    private static final float SHIELD_REFLECT_PER_LEVEL = 0.20f;
+    /** 坚壁：格挡免掉盾牌耐久损耗的概率 */
+    private static final float[] BULWARK_KEEP_CHANCE = {0.0F, 0.5F, 0.75F, 1.0F};
     // 裂化之甲：范围和倍率照抄裂化之刃，状态时长每级 80 tick
     private static final int FRACTURED_ARMOR_TICKS_PER_LEVEL = 80;
     // 海神之怒的穿刺：对水生生物每级 +2.5 伤害（和原版穿刺同口径）
@@ -247,7 +250,7 @@ public class EnchantFusionEvents {
             ItemStack resultBook = left.copy();
             resultBook.setCount(COPY_RESULT_COUNT);
             event.setOutput(resultBook);
-            event.setCost(COPY_COST);
+            event.setCost(EFConfig.copyCost());
             event.setMaterialCost(1);
             return;
         }
@@ -263,7 +266,7 @@ public class EnchantFusionEvents {
             }
             ItemStack outBook = EnchantHelper.createFusionBook(equipEnchantMap);
             event.setOutput(outBook);
-            event.setCost(DECOMPOSE_COST);
+            event.setCost(EFConfig.decomposeCost());
             event.setMaterialCost(1);
             return;
         }
@@ -328,7 +331,7 @@ public class EnchantFusionEvents {
                     ItemStack resultBook = EnchantHelper.createFusionBook(Map.of(target, level));
 
                     event.setOutput(resultBook);
-                    event.setCost(EDGE_CONVERT_COST_PER_LEVEL * level);
+                    event.setCost(EFConfig.convertCostPerLevel() * level);
                     // 消耗右槽的剑
                     event.setMaterialCost(1);
                     return;
@@ -346,7 +349,7 @@ public class EnchantFusionEvents {
                 ItemStack resultBook = EnchantHelper.createFusionBook(Map.of(target, level));
 
                 event.setOutput(resultBook);
-                event.setCost(EDGE_CONVERT_COST_PER_LEVEL * level);
+                event.setCost(EFConfig.convertCostPerLevel() * level);
                 // 消耗右槽的弓
                 event.setMaterialCost(1);
                 return;
@@ -387,6 +390,33 @@ public class EnchantFusionEvents {
             if (right.is(Items.SHEARS)
                     && convertSingleBook(left, event, Enchantments.BLOCK_FORTUNE, EnchantFusion.WOOL_BOUNTY.get())) {
                 return;
+            }
+            // 盾牌：右槽都是盾牌，左槽分别是五种荆棘书 / 反伤之甲书 / 耐久书，靠原料附魔区分。
+            if (right.getItem() instanceof ShieldItem) {
+                if (convertSingleBook(left, event, EnchantFusion.FIRE_THORNS.get(), EnchantFusion.FIRE_THORNS_SHIELD.get())) {
+                    return;
+                }
+                if (convertSingleBook(left, event, EnchantFusion.FROST_THORNS.get(), EnchantFusion.FROST_THORNS_SHIELD.get())) {
+                    return;
+                }
+                if (convertSingleBook(left, event, EnchantFusion.POISON_THORNS.get(), EnchantFusion.POISON_THORNS_SHIELD.get())) {
+                    return;
+                }
+                if (convertSingleBook(left, event, EnchantFusion.WEAKNESS_THORNS.get(), EnchantFusion.WEAKNESS_THORNS_SHIELD.get())) {
+                    return;
+                }
+                if (convertSingleBook(left, event, EnchantFusion.SLOWNESS_THORNS.get(), EnchantFusion.SLOWNESS_THORNS_SHIELD.get())) {
+                    return;
+                }
+                if (convertSingleBook(left, event, EnchantFusion.REFLECTIVE_ARMOR.get(), EnchantFusion.SHIELD_REFLECT.get())) {
+                    return;
+                }
+                if (convertSingleBook(left, event, EnchantFusion.FRACTURED_ARMOR.get(), EnchantFusion.FRACTURED_SHIELD.get())) {
+                    return;
+                }
+                if (convertSingleBook(left, event, Enchantments.UNBREAKING, EnchantFusion.BULWARK.get())) {
+                    return;
+                }
             }
         }
 
@@ -432,7 +462,7 @@ public class EnchantFusionEvents {
         }
         int level = Math.min(bookMap.get(source), target.getMaxLevel());
         event.setOutput(EnchantHelper.createFusionBook(Map.of(target, level)));
-        event.setCost(EDGE_CONVERT_COST_PER_LEVEL * level);
+        event.setCost(EFConfig.convertCostPerLevel() * level);
         // 消耗右槽的材料 1 个
         event.setMaterialCost(1);
         return true;
@@ -445,10 +475,10 @@ public class EnchantFusionEvents {
      */
     private static int resolveCost(FusionRecipe recipe, Map<Enchantment, Integer> outputEnchants) {
         if (recipe.costPerLevel() <= 0) {
-            return Math.max(1, recipe.cost());
+            return EFConfig.scaleFusionCost(Math.max(1, recipe.cost()));
         }
         int resultLevel = outputEnchants.values().stream().mapToInt(Integer::intValue).max().orElse(1);
-        return Math.max(1, recipe.costPerLevel() * Math.max(1, resultLevel));
+        return EFConfig.scaleFusionCost(Math.max(1, recipe.costPerLevel() * Math.max(1, resultLevel)));
     }
 
     /**
@@ -1343,6 +1373,99 @@ public class EnchantFusionEvents {
     }
 
     /**
+     * 盾牌三本统一在这里结算。
+     *
+     * <p>盾牌把伤害全额免掉了，但 Forge 在"判定格挡成功"那一刻抛 {@link ShieldBlockEvent}，
+     * {@code getOriginalBlockedDamage()} 拿得到挡下之前的数值，所以反伤、挂状态都有数可用。
+     *
+     * <p>反伤打出去用的是 {@code thorns} 伤害类型，对方如果也举着盾，会在本方法开头被挡掉，
+     * 不会出现两个举盾的人对弹到递归。
+     */
+    @SubscribeEvent
+    public static void onShieldBlock(ShieldBlockEvent event) {
+        LivingEntity blocker = event.getEntity();
+        if (blocker.level().isClientSide()) {
+            return;
+        }
+        // 反伤弹回来的那一下不再参与，避免互相反射
+        if (event.getDamageSource().is(DamageTypes.THORNS)) {
+            return;
+        }
+        ItemStack shield = blocker.getUseItem();
+        if (!(shield.getItem() instanceof ShieldItem)) {
+            return;
+        }
+
+        LivingEntity attacker = null;
+        if (event.getDamageSource().getEntity() instanceof LivingEntity living && living != blocker) {
+            attacker = living;
+        }
+
+        // 盾反
+        int reflectLevel = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.SHIELD_REFLECT.get(), shield);
+        if (attacker != null && reflectLevel > 0) {
+            float reflected = event.getOriginalBlockedDamage() * SHIELD_REFLECT_PER_LEVEL * reflectLevel;
+            if (reflected > 0f) {
+                attacker.hurt(blocker.damageSources().thorns(blocker), reflected);
+            }
+        }
+
+        // 棘盾：五种状态与护甲版荆棘一一对应，口子也跟护甲版一样
+        if (attacker != null) {
+            int fireShield = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.FIRE_THORNS_SHIELD.get(), shield);
+            int frostShield = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.FROST_THORNS_SHIELD.get(), shield);
+            int poisonShield = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.POISON_THORNS_SHIELD.get(), shield);
+            int weaknessShield = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.WEAKNESS_THORNS_SHIELD.get(), shield);
+            int slownessShield = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.SLOWNESS_THORNS_SHIELD.get(), shield);
+
+            if (fireShield > 0) {
+                attacker.setSecondsOnFire(4 * fireShield);
+            }
+            if (frostShield > 0) {
+                applyFrost(attacker, FROST_TICKS_PER_LEVEL * frostShield);
+            }
+            if (poisonShield > 0) {
+                attacker.addEffect(new MobEffectInstance(MobEffects.POISON, poisonShield * THORNS_TICKS_PER_LEVEL, 0));
+            }
+            if (weaknessShield > 0) {
+                attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, weaknessShield * THORNS_TICKS_PER_LEVEL, 0));
+            }
+            if (slownessShield > 0) {
+                attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        slownessShield * THORNS_TICKS_PER_LEVEL, 0));
+            }
+        }
+
+        // 裂化之盾：格挡成功时以自己为中心炸一圈，口径与裂化之甲一致
+        int fracturedShield = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.FRACTURED_SHIELD.get(), shield);
+        if (fracturedShield > 0) {
+            double fracturedRange = fracturedShield == 1 ? 1.0D : 1.75D;
+            float splashMultiplier = fracturedShield == 1 ? 0.5F : 1.0F;
+            int duration = fracturedShield * FRACTURED_ARMOR_TICKS_PER_LEVEL;
+            float baseDamage = event.getOriginalBlockedDamage();
+
+            AABB fracturedAabb = AABB.ofSize(blocker.position(), fracturedRange, 2.0D, fracturedRange);
+            var fracturedList = blocker.level().getEntitiesOfClass(LivingEntity.class, fracturedAabb,
+                    EntitySelector.NO_CREATIVE_OR_SPECTATOR.and(e -> e != blocker));
+            for (LivingEntity living : fracturedList) {
+                living.hurt(blocker.damageSources().thorns(blocker), baseDamage * splashMultiplier);
+                living.setSecondsOnFire(duration / 20);
+                applyFrost(living, duration * 2);
+                living.addEffect(new MobEffectInstance(MobEffects.POISON, duration, 0));
+                living.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, 0));
+                living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, 0));
+            }
+        }
+
+        // 坚壁
+        int bulwarkLevel = EnchantmentHelper.getItemEnchantmentLevel(EnchantFusion.BULWARK.get(), shield);
+        if (bulwarkLevel > 0 && bulwarkLevel < BULWARK_KEEP_CHANCE.length
+                && blocker.getRandom().nextFloat() < BULWARK_KEEP_CHANCE[bulwarkLevel]) {
+            event.setShieldTakesDamage(false);
+        }
+    }
+
+    /**
      * 海神之怒：三叉戟版的两合一。
      * 1) 穿刺：命中水生生物额外加 IMPALING_BONUS_PER_LEVEL × 等级（近战和投掷都算）。
      * 2) 引雷：投掷命中时，如果雷雨天且命中位置能看到天空，就在那落一道雷（原版引雷的判定）。
@@ -1508,7 +1631,7 @@ public class EnchantFusionEvents {
 
         event.setOutput(output);
         // 原版会按上格整本书的附魔结算经验，拆一次就给一大笔，这里直接抹平
-        event.setXp(0);
+        event.setXp(EFConfig.grindstoneSplitCost());
     }
 
     @SubscribeEvent
@@ -1533,7 +1656,7 @@ public class EnchantFusionEvents {
             event.setNewTopItem(remain);
         }
         event.setNewBottomItem(ItemStack.EMPTY);
-        event.setXp(0);
+        event.setXp(EFConfig.grindstoneSplitCost());
     }
 
     // ===================== 便利分支 =====================

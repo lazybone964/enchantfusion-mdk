@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 效果和弱化之刃一模一样，只是结算点是箭：按目标身上的负面状态层数给增伤，
  * 每个有害效果按 (amplifier + 1) 算一层，着火 +1、冻结 +1。自己不施加任何状态。
  */
-public class WeakeningArrowEnchantment extends Enchantment {
+public class WeakeningArrowEnchantment extends EFEnchantment {
 
     public WeakeningArrowEnchantment() {
         super(Rarity.VERY_RARE, EnchantmentCategory.BOW,

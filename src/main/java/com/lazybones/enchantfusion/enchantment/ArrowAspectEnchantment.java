@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * 矢附魔（弓版附加）：火矢书 + 转化介质 → 冰矢 / 毒矢 / 弱矢 / 滞矢。
  * 效果和近战附加一致：箭命中实体时给目标挂对应状态，等级决定时长与强度。
  */
-public class ArrowAspectEnchantment extends Enchantment {
+public class ArrowAspectEnchantment extends EFEnchantment {
 
     public enum Kind {
         /** 冰矢：细雪桶转化，命中施加冻结 */

@@ -1,7 +1,9 @@
 package com.lazybones.enchantfusion.conflict;
 
 import com.lazybones.enchantfusion.EnchantFusion;
+import com.lazybones.enchantfusion.config.EFConfig;
 import com.lazybones.enchantfusion.network.EFNetwork;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
@@ -34,11 +36,16 @@ public final class ConflictMode {
         if (player.level().isClientSide()) {
             return clientAllowed;
         }
-        return player.getPersistentData().getBoolean(TAG);
+        return player instanceof ServerPlayer serverPlayer && serverValue(serverPlayer);
     }
 
+    /** 没设置过的玩家按配置的默认值走 */
     public static boolean serverValue(ServerPlayer player) {
-        return player.getPersistentData().getBoolean(TAG);
+        CompoundTag data = player.getPersistentData();
+        if (!data.contains(TAG)) {
+            return EFConfig.conflictModeDefault();
+        }
+        return data.getBoolean(TAG);
     }
 
     public static void setServerValue(ServerPlayer player, boolean allowed) {
@@ -60,8 +67,11 @@ public final class ConflictMode {
         }
     }
 
-    /** @return 切换后的状态 */
+    /** @return 切换后的状态；配置里禁用了切换时原样返回当前值 */
     public static boolean toggle(ServerPlayer player) {
+        if (!EFConfig.allowConflictToggle()) {
+            return serverValue(player);
+        }
         boolean next = !serverValue(player);
         apply(player, next);
         return next;

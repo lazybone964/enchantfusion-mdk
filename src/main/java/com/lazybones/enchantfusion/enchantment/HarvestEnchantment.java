@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
  * 同时把这一格的作物重置回刚种下的状态（age = 0），不需要重新补种。
  * 单级附魔：这个效果本身没有可叠加的强度。
  */
-public class HarvestEnchantment extends Enchantment {
+public class HarvestEnchantment extends EFEnchantment {
 
     public HarvestEnchantment() {
         super(Rarity.RARE, EnchantFusionCategories.HOE,

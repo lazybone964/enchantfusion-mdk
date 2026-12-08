@@ -10,7 +10,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 砍断一根原木时，把相邻的同种原木一起带走，上限按等级 32 / 64 / 128 块。
  * 1.20.1 没有单独的斧类别，而 DIGGER 会同时认镐和锹，所以这里自己造一个只认 AxeItem 的类别。
  */
-public class TimberEnchantment extends Enchantment {
+public class TimberEnchantment extends EFEnchantment {
 
     public static final EnchantmentCategory AXE =
             EnchantmentCategory.create("ENCHANTFUSION_AXE", item -> item instanceof AxeItem);

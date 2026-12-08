@@ -11,7 +11,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * 匍行直接把潜行速度按 55% / 75% / 100% 抬上去，III 级等于潜行不掉速。
  * 与迅捷潜行互斥，因为它是同一个功能位的替代品，不是叠加项。
  */
-public class ProneEnchantment extends Enchantment {
+public class ProneEnchantment extends EFEnchantment {
 
     public ProneEnchantment() {
         super(Rarity.RARE, EnchantmentCategory.ARMOR_LEGS, new EquipmentSlot[]{EquipmentSlot.LEGS});

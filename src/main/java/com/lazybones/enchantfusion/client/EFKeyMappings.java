@@ -1,11 +1,14 @@
 package com.lazybones.enchantfusion.client;
 
 import com.lazybones.enchantfusion.EnchantFusion;
+import com.lazybones.enchantfusion.config.EFConfig;
 import com.lazybones.enchantfusion.network.EFNetwork;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -60,6 +63,14 @@ public final class EFKeyMappings {
             }
             // 正在改名框里打字时，V 就该是字母 V，不能拿去切模式
             if (screen.getFocused() instanceof EditBox box && box.canConsumeInput()) {
+                return;
+            }
+            // 服务器在配置里禁用了切换，就别把包发过去白跑一趟
+            if (!EFConfig.allowConflictToggle()) {
+                if (Minecraft.getInstance().player != null) {
+                    Minecraft.getInstance().player.displayClientMessage(
+                            Component.translatable("message.enchantfusion.conflict_locked"), true);
+                }
                 return;
             }
             EFNetwork.CHANNEL.sendToServer(new EFNetwork.ToggleConflictMessage());

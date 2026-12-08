@@ -8,7 +8,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 经验之力：由 锋利附魔书 + 附魔之瓶（经验瓶，转化介质）转换而来。
  * 效果：按玩家自身的经验等级提升攻击伤害，加成比例同时受附魔等级影响。
  */
-public class ExperiencePowerEnchantment extends Enchantment {
+public class ExperiencePowerEnchantment extends EFEnchantment {
 
     public ExperiencePowerEnchantment() {
         super(Rarity.RARE, EnchantmentCategory.WEAPON, new EquipmentSlot[]{EquipmentSlot.MAINHAND});

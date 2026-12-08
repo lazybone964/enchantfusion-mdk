@@ -11,7 +11,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 药水祝福系：绑定诅咒书 + 正面增益药水（转化介质）→ 对应祝福附魔书，产出永远的那瓶药水效果。
  * 家族里每个附魔都只负责一种状态效果，等级 1~3 对应效果的 amplifier 0~2。
  */
-public class PotionBlessingEnchantment extends Enchantment {
+public class PotionBlessingEnchantment extends EFEnchantment {
 
     /** 1~3 级，对应 MobEffect amplifier 0~2（再往上就超过原版强效药水的强度了） */
     public static final int MAX_LEVEL = 3;

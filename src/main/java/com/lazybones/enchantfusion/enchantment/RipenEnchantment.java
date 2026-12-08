@@ -8,7 +8,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
  * 手持锄头右键耕地时，对耕地上方的作物相当于直接撒一次骨粉（不消耗真骨粉）。
  * 等级决定一次右键连撒几次，主要照顾生长阶段多的模组作物。
  */
-public class RipenEnchantment extends Enchantment {
+public class RipenEnchantment extends EFEnchantment {
 
     public RipenEnchantment() {
         super(Rarity.RARE, EnchantFusionCategories.HOE,

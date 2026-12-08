@@ -10,7 +10,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * 箭命中实体时以目标为中心砸一圈范围伤害，并给范围内所有目标点上着火/冻结/中毒/虚弱/缓慢，
  * 等级决定范围、溅射倍率和状态时长（口径和裂化之刃一致）。
  */
-public class FracturedArrowEnchantment extends Enchantment {
+public class FracturedArrowEnchantment extends EFEnchantment {
 
     public FracturedArrowEnchantment() {
         super(Rarity.VERY_RARE, EnchantmentCategory.BOW,

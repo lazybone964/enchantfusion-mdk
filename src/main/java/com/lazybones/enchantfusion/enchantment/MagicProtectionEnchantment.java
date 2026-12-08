@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 效果：按等级百分比削减玩家受到的"魔法类"伤害（魔法、间接魔法、龙息、音波、火球、凋灵头等），
  * 和原版四种保护互斥，避免和它们叠乘堆免伤。
  */
-public class MagicProtectionEnchantment extends Enchantment {
+public class MagicProtectionEnchantment extends EFEnchantment {
 
     public MagicProtectionEnchantment() {
         super(Rarity.RARE, EnchantmentCategory.ARMOR,

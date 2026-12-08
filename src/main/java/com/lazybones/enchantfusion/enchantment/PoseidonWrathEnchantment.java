@@ -11,7 +11,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
  * 忠诚/激流属于原版写死在投掷物和右键逻辑里的行为，这里不复刻，所以它们与海神之怒不互斥，
  * 玩家融合完仍然可以自己再贴忠诚/激流把原版功能拿回来。
  */
-public class PoseidonWrathEnchantment extends Enchantment {
+public class PoseidonWrathEnchantment extends EFEnchantment {
 
     public PoseidonWrathEnchantment() {
         super(Rarity.VERY_RARE, EnchantmentCategory.TRIDENT, new EquipmentSlot[]{EquipmentSlot.MAINHAND});

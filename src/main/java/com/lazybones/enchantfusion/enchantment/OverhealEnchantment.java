@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 效果：命中时按伤害的一定比例治疗自己，溢出最大生命值的部分变成"黄心"（伤害吸收），
  * 黄心总量封顶为最大生命值的百分比，百分比由等级决定。
  */
-public class OverhealEnchantment extends Enchantment {
+public class OverhealEnchantment extends EFEnchantment {
 
     public OverhealEnchantment() {
         super(Rarity.RARE, EnchantmentCategory.WEAPON, new EquipmentSlot[]{EquipmentSlot.MAINHAND});

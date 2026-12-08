@@ -12,7 +12,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  *  · 着火再算一份、冻结再算一份
  * 本身不施加任何状态，状态由其他附魔（附加/刃）、药水、环境提供。
  */
-public class WeakeningEdgeEnchantment extends Enchantment {
+public class WeakeningEdgeEnchantment extends EFEnchantment {
 
     public WeakeningEdgeEnchantment() {
         super(Rarity.VERY_RARE, EnchantmentCategory.WEAPON, new EquipmentSlot[]{EquipmentSlot.MAINHAND});

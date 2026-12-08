@@ -8,7 +8,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
  * 剪刀在原版吃不到时运，这本自己把"剪刀会出产的东西"按等级加成：
  * 剪羊毛多掉同色羊毛，剪树叶更容易出树苗（原版只有 5%，丛林 2.5%）。
  */
-public class WoolBountyEnchantment extends Enchantment {
+public class WoolBountyEnchantment extends EFEnchantment {
 
     public WoolBountyEnchantment() {
         super(Rarity.RARE, EnchantFusionCategories.SHEARS,

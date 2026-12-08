@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 钓上垃圾时按等级有概率把它换成一条鱼，等级越高越干净。
  * 跟海之眷顾不冲突：那个是提高"抽到宝藏池"的权重，这个是事后把已经抽到的垃圾换掉。
  */
-public class ClearWaterEnchantment extends Enchantment {
+public class ClearWaterEnchantment extends EFEnchantment {
 
     public ClearWaterEnchantment() {
         super(Rarity.RARE, EnchantmentCategory.FISHING_ROD,

@@ -3,6 +3,7 @@ package com.lazybones.enchantfusion.enchantment;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShearsItem;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.enchantment.EnchantmentCategory;
 
 /**
@@ -21,6 +22,10 @@ public final class EnchantFusionCategories {
 
     public static final EnchantmentCategory SHEARS =
             EnchantmentCategory.create("ENCHANTFUSION_SHEARS", item -> item instanceof ShearsItem);
+
+    /** 盾牌：1.20.1 没有这一类，BREAKABLE 又太宽（把所有有耐久的物品都算进去） */
+    public static final EnchantmentCategory SHIELD =
+            EnchantmentCategory.create("ENCHANTFUSION_SHIELD", item -> item instanceof ShieldItem);
 
     private EnchantFusionCategories() {
     }

@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 一件护甲就顶掉前面 8 本单祝福，穿着时一次性挂上整套 8 个永久药水效果，
  * 等级 1~3 决定每个效果的强度（amplifier 0~2）。
  */
-public class BlessedBodyEnchantment extends Enchantment {
+public class BlessedBodyEnchantment extends EFEnchantment {
 
     public BlessedBodyEnchantment() {
         super(Rarity.VERY_RARE, EnchantmentCategory.ARMOR,

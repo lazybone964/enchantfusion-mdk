@@ -9,7 +9,7 @@ import net.minecraft.world.item.enchantment.EnchantmentCategory;
  * 饥饿值低于阈值时按固定间隔直接 +1，只补饥饿值、不补饱和度，
  * 所以不会变成"站着不动就无限自然回血"的永动机。
  */
-public class SatietyEnchantment extends Enchantment {
+public class SatietyEnchantment extends EFEnchantment {
 
     public SatietyEnchantment() {
         super(Rarity.RARE, EnchantmentCategory.ARMOR,
